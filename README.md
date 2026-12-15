@@ -21,7 +21,7 @@ backend/pipeline/config.py   semua yang bisa disetel, domain, langkah, parameter
 backend/pipeline/unduh.py    mengambil GRIB dari NOMADS
 backend/pipeline/render.py   GRIB jadi gambar, palet ada di sini
 backend/pipeline/run.py      penjalan, menulis catalog.json
-frontend/                    peta, panel, slider, legenda
+frontend/                    beranda, peta, halaman data, dan akun
 dev_server.py                server lokal untuk melihat hasilnya
 .github/workflows/           penjadwal dan penerbit
 CLAUDE.md                    kontrak data, dibaca Claude Code sendiri
@@ -41,7 +41,7 @@ python3 -m backend.pipeline.run
 python3 dev_server.py
 ```
 
-Lalu buka <http://127.0.0.1:8090>. Mesin yang dipakai bersama memakai port
+Lalu buka <http://127.0.0.1:8090> untuk beranda, petanya di `/peta.html`. Mesin yang dipakai bersama memakai port
 sendiri sendiri, `python3 dev_server.py 8123`.
 
 ## Sembilan parameter

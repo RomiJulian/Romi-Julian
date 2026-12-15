@@ -15,7 +15,12 @@ backend/pipeline/config.py   semua yang bisa disetel, domain, langkah, parameter
 backend/pipeline/unduh.py    Zona 1, mengambil GRIB dari NOMADS
 backend/pipeline/render.py   Zona 2, GRIB jadi gambar, palet ada di sini
 backend/pipeline/run.py      penjalan, menulis catalog.json
-frontend/index.html          kerangka antarmuka
+frontend/index.html          Beranda, ringkasan data dan kartu parameter
+frontend/peta.html           kerangka antarmuka peta
+frontend/data.html           tabel katalog, nilai puncak tiap langkah
+frontend/akun.html           profil pemilik dan parameter favorit
+frontend/situs.js            nama situs, menu kanan atas, keterangan parameter
+frontend/situs.css           gaya Beranda, Data, Akun, dan menu
 frontend/app.js              peta, panel, slider, legenda
 frontend/style.css           seluruh gaya
 frontend/data/output/gfs/    keluaran pipeline, TIDAK ikut repo
@@ -37,6 +42,7 @@ Kalau sebuah perubahan menuntut path baru, turunkan dari `AKAR`, jangan menulis
 alamat mutlak dan jangan memakai `os.getcwd()`.
 
 Melihat hasilnya, `python3 dev_server.py` lalu buka `http://127.0.0.1:8090`.
+Berandanya di `/`, petanya di `/peta.html`.
 Servernya mengirim `Cache-Control: no-store`, jadi cukup muat ulang biasa. Port
 lain dengan menyebutnya, `python3 dev_server.py 8123`. Itu perlu kalau mesinnya
 dipakai bersama dan port bawaannya sudah dipegang orang lain.
@@ -129,9 +135,10 @@ Tiga tempat, dan ketiganya wajib, kalau salah satu terlewat hasilnya diam.
    `grib_level` dengan nama yang dipakai NOMADS, bukan nama panjangnya.
 2. `backend/pipeline/render.py`, satu palet baru, lalu daftarkan di `PALET`.
    Titik hentinya wajib urut menaik.
-3. `frontend/app.js`, legenda untuk parameter itu, dan `frontend/index.html`,
+3. `frontend/app.js`, legenda untuk parameter itu, dan `frontend/peta.html`,
    satu tombol di panel parameter dengan `data-layer` yang sama persis dengan
-   kunci di `LAYERS`.
+   kunci di `LAYERS`. Tambahkan juga keterangannya di `PARAMETER` pada
+   `frontend/situs.js` supaya muncul di Beranda dan halaman Data.
 
 Tombol yang parameternya belum ada datanya otomatis diredupkan oleh peta, jadi
 tombol baru akan terlihat mati sampai pipeline dijalankan.
@@ -145,6 +152,14 @@ lima jam sesudahnya. Meminta run yang belum terbit dijawab bukan GRIB, dan
 
 Tidak ada kunci API dan tidak ada sandi di mana pun di repo ini. Kalau sebuah
 perubahan tampak menuntutnya, berhenti dan tanyakan dulu.
+
+## Nama situs
+
+Judul situs ditulis di satu tempat, `SITUS` di `frontend/situs.js`. Semua
+elemen `[data-situs="nama"]` diisi dari situ. `situs.js` dimuat SEBELUM
+`app.js` di halaman peta dan berbagi ruang nama global dengannya, jadi nama
+global baru di `situs.js` wajib berawalan `LN_` atau `ln` supaya tidak bentrok.
+`DATA_BASE` dan `ambilKatalog` sudah dipakai `app.js`.
 
 ## Yang jangan dikerjakan
 

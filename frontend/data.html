@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Data · Langit Nusantara</title>
+  <meta name="description" content="Katalog keluaran model GFS: run, langkah prakiraan, dan nilai puncak tiap parameter." />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="situs.css" />
+  <script src="situs.js"></script>
+</head>
+<body class="ln-halaman" data-halaman="data">
+
+  <header class="ln-kepala">
+    <a class="ln-merek" href="index.html">
+      <img src="img/logo-itera.png" alt="Institut Teknologi Sumatera" />
+      <span class="ln-merek-garis" aria-hidden="true"></span>
+      <span class="ln-merek-teks"><strong data-situs="nama">Langit Nusantara</strong><span data-situs="sub"></span></span>
+    </a>
+    <nav class="situs-nav" data-nav aria-label="Menu utama"></nav>
+  </header>
+
+  <!-- Gradasi isian garis kecil, dipakai bersama semua baris tabel. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="ln-gradasi" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5DEBD7" stop-opacity=".22" />
+        <stop offset="1" stop-color="#5DEBD7" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <main class="ln-isi">
+    <div class="ln-kepala-halaman">
+      <span class="ln-label">Data</span>
+      <h1>Katalog keluaran model</h1>
+      <p class="ln-teks-redup">Ringkasan isi <code>catalog.json</code>, berkas yang dibaca peta. Garis kecil di tiap baris
+        menunjukkan nilai puncak di seluruh wilayah untuk setiap langkah prakiraan. Arahkan kursor ke garis untuk melihat angkanya.</p>
+    </div>
+
+    <dl class="ln-ringkas-run" id="ringkas"></dl>
+
+    <div class="ln-kartu ln-tabel-wadah">
+      <table class="ln-tabel">
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th class="angka">Bingkai</th>
+            <th>Rentang berlaku (WIB)</th>
+            <th>Puncak per langkah</th>
+            <th class="angka">Puncak tertinggi</th>
+            <th>Gambar</th>
+          </tr>
+        </thead>
+        <tbody id="tabel"><tr><td colspan="6" class="ln-pesan">Memuat katalog…</td></tr></tbody>
+      </table>
+    </div>
+
+    <section class="ln-bagian" style="margin-top:56px">
+      <span class="ln-label">Kamus parameter</span>
+      <h2 class="ln-judul-bagian">Arti setiap lapisan</h2>
+      <div class="ln-rinci-param" id="kamus"></div>
+    </section>
+  </main>
+
+  <footer class="ln-kaki">
+    <div class="ln-isi">
+      <span><span data-situs="nama">Langit Nusantara</span> · waktu ditampilkan dalam WIB, disimpan dalam UTC</span>
+      <a href="data/output/gfs/catalog.json" target="_blank" rel="noopener">catalog.json mentah</a>
+    </div>
+  </footer>
+
+  <div class="ln-tip" id="tip" role="tooltip"></div>
+
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const tip = $("tip");
+
+    $("kamus").innerHTML = Object.values(PARAMETER).map((p) => `<div class="ln-kartu">
+      <h3><span class="material-symbols-outlined">${p.ikon}</span>${p.nama} <span style="margin-left:auto;font-size:11px;color:var(--ln-samar)">${p.satuan}</span></h3>
+      <p>${p.rinci}</p></div>`).join("");
+
+    /* Garis kecil satu seri. Sumbu Y mengikuti rentang datanya sendiri, sebab
+       tiap baris punya satuan berbeda dan yang dibaca di sini bentuk naik
+       turunnya, angka pastinya ada di tooltip dan kolom sebelah. */
+    function garisKecil(frames, satuan) {
+      const W = 170, H = 38, P = 4;
+      const nilai = frames.map(nilaiBingkai);
+      if (frames.length < 2) {
+        return `<svg class="ln-garis-kecil" width="${W}" height="${H}" data-tunggal="1">
+          <circle class="ujung" cx="${W / 2}" cy="${H / 2}" r="4"/></svg>`;
+      }
+      let min = Math.min(...nilai), max = Math.max(...nilai);
+      if (max === min) { max += 1; min -= 1; }
+      const x = (i) => P + (i * (W - 2 * P)) / (frames.length - 1);
+      const y = (v) => H - P - ((v - min) * (H - 2 * P)) / (max - min);
+      const titik = nilai.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+      const jalur = "M" + titik.join(" L");
+      const isian = `${jalur} L${x(frames.length - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z`;
+      const n = frames.length - 1;
+      return `<svg class="ln-garis-kecil" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+        <path class="isian" d="${isian}"/><path class="jalur" d="${jalur}"/>
+        <circle class="ujung" cx="${x(n)}" cy="${y(nilai[n])}" r="3.5"/>
+        <line class="silang" x1="0" x2="0" y1="0" y2="${H}" visibility="hidden"/>
+        <circle class="penanda" r="4" visibility="hidden"/>
+        <rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>`;
+    }
+
+    function pasangHover(svg, frames, satuan) {
+      if (svg.dataset.tunggal) return;
+      const W = 170, H = 38, P = 4;
+      const nilai = frames.map(nilaiBingkai);
+      let min = Math.min(...nilai), max = Math.max(...nilai);
+      if (max === min) { max += 1; min -= 1; }
+      const silang = svg.querySelector(".silang"), penanda = svg.querySelector(".penanda");
+      svg.addEventListener("mousemove", (e) => {
+        const r = svg.getBoundingClientRect();
+        const rel = ((e.clientX - r.left) / r.width) * W;
+        const i = Math.max(0, Math.min(frames.length - 1, Math.round(((rel - P) / (W - 2 * P)) * (frames.length - 1))));
+        const cx = P + (i * (W - 2 * P)) / (frames.length - 1);
+        const cy = H - P - ((nilai[i] - min) * (H - 2 * P)) / (max - min);
+        silang.setAttribute("x1", cx); silang.setAttribute("x2", cx); silang.setAttribute("visibility", "visible");
+        penanda.setAttribute("cx", cx); penanda.setAttribute("cy", cy); penanda.setAttribute("visibility", "visible");
+        tip.innerHTML = `<b>${angka(nilai[i], 2)} ${satuan}</b><br><span>${wib(frames[i].valid_time, "tanggal")}, ${wib(frames[i].valid_time, "jam")} · f${String(frames[i].forecast_step_hours).padStart(3, "0")}</span>`;
+        tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+        tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+        tip.style.opacity = 1;
+      });
+      svg.addEventListener("mouseleave", () => {
+        silang.setAttribute("visibility", "hidden"); penanda.setAttribute("visibility", "hidden"); tip.style.opacity = 0;
+      });
+    }
+
+    lnAmbilKatalog().then((kat) => {
+      const lapisan = kat.layers || {};
+      const kunci = Object.keys(PARAMETER).filter((k) => lapisan[k]);
+      const totalBingkai = kunci.reduce((s, k) => s + lapisan[k].frames.length, 0);
+      const [b, s, t, u] = (kat.region && kat.region.bounds) || [];
+      const lin = (v) => `${Math.abs(v)}° ${v < 0 ? "LS" : "LU"}`;
+
+      $("ringkas").innerHTML = `
+        <div class="ln-kartu"><dt>Run model</dt><dd>${wib(kat.run_time, "tanggal")}, ${wib(kat.run_time, "jam")}<small>${kat.run_time}</small></dd></div>
+        <div class="ln-kartu"><dt>Dimasak</dt><dd>${sejak(kat.generated_at)}<small>${wib(kat.generated_at)}</small></dd></div>
+        <div class="ln-kartu"><dt>Isi</dt><dd>${kunci.length} lapisan<small>${totalBingkai} bingkai, ${totalBingkai * 2} berkas</small></dd></div>
+        <div class="ln-kartu"><dt>Wilayah</dt><dd>${b != null ? `${b}°–${t}° BT` : "—"}<small>${b != null ? `${lin(s)} sampai ${lin(u)}` : ""}</small></dd></div>`;
+
+      $("tabel").innerHTML = kunci.map((k) => {
+        const p = PARAMETER[k], fr = lapisan[k].frames;
+        const nilai = fr.map(nilaiBingkai);
+        const puncak = Math.max(...nilai);
+        const iPuncak = nilai.indexOf(puncak);
+        const terakhir = fr[fr.length - 1];
+        const rentang = fr.length > 1
+          ? `${wib(fr[0].valid_time, "tanggal")} ${wib(fr[0].valid_time, "jam").replace(" WIB", "")} – ${wib(terakhir.valid_time, "tanggal")} ${wib(terakhir.valid_time, "jam").replace(" WIB", "")}`
+          : `${wib(fr[0].valid_time, "tanggal")} (harian)`;
+        return `<tr data-k="${k}">
+          <td><div class="nama"><span class="material-symbols-outlined">${p.ikon}</span><div>${p.nama}<small>${p.satuan} · ${k}</small></div></div></td>
+          <td class="angka">${fr.length}</td>
+          <td>${rentang}</td>
+          <td>${garisKecil(fr, p.satuan)}</td>
+          <td class="angka">${angka(puncak, 2)} <span style="color:var(--ln-samar)">${p.satuan}</span><br><small style="color:var(--ln-samar)">${wib(fr[iPuncak].valid_time, "jam")}</small></td>
+          <td><a class="ikon-tautan" href="${LN_DATA}${terakhir.preview_image}" target="_blank" rel="noopener"><span class="material-symbols-outlined">image</span>WebP</a>
+              &nbsp; <a class="ikon-tautan" href="peta.html#l=${k}"><span class="material-symbols-outlined">map</span>Peta</a></td>
+        </tr>`;
+      }).join("");
+
+      document.querySelectorAll("#tabel tr[data-k]").forEach((tr) => {
+        const k = tr.dataset.k;
+        pasangHover(tr.querySelector("svg"), lapisan[k].frames, PARAMETER[k].satuan);
+      });
+    }).catch(() => {
+      $("ringkas").innerHTML = "";
+      $("tabel").innerHTML = `<tr><td colspan="6" class="ln-pesan">Belum ada data. Jalankan
+        <code>python3 -m backend.pipeline.run</code> dari akar repo, lalu muat ulang halaman ini.</td></tr>`;
+    });
+  })();
+  </script>
+</body>
+</html>

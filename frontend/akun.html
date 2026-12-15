@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Akun · Langit Nusantara</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="situs.css" />
+  <script src="situs.js"></script>
+</head>
+<body class="ln-halaman" data-halaman="akun">
+
+  <header class="ln-kepala">
+    <a class="ln-merek" href="index.html">
+      <img src="img/logo-itera.png" alt="Institut Teknologi Sumatera" />
+      <span class="ln-merek-garis" aria-hidden="true"></span>
+      <span class="ln-merek-teks"><strong data-situs="nama">Langit Nusantara</strong><span data-situs="sub"></span></span>
+    </a>
+    <nav class="situs-nav" data-nav aria-label="Menu utama"></nav>
+  </header>
+
+  <main class="ln-isi">
+    <div class="ln-kepala-halaman">
+      <span class="ln-label">Akun</span>
+      <h1>Profil &amp; preferensi</h1>
+      <p class="ln-teks-redup">Situs ini statis di GitHub Pages, jadi tidak ada login. Preferensi di bawah disimpan
+        di browser ini saja dan tidak dikirim ke mana pun.</p>
+    </div>
+
+    <div class="ln-akun">
+      <aside class="ln-kartu ln-profil">
+        <div class="avatar" id="p-avatar"></div>
+        <h2 id="p-nama"></h2>
+        <div class="peran">Pengembang · Praktikan <span id="p-matkul"></span></div>
+        <dl class="ln-daftar-info" id="p-info"></dl>
+        <a class="ln-tombol" id="p-github" target="_blank" rel="noopener"><span class="material-symbols-outlined">code</span>Lihat di GitHub</a>
+      </aside>
+
+      <div>
+        <section class="ln-kartu ln-panel">
+          <h3>Parameter favorit</h3>
+          <p>Menu <b>Peta</b> di kanan atas akan langsung membuka parameter ini.</p>
+          <div class="ln-pilihan" id="pilihan" role="radiogroup" aria-label="Parameter favorit"></div>
+          <div class="ln-catatan" id="catatan">Belum dipilih. Peta terbuka dengan parameter bawaannya.</div>
+        </section>
+
+        <section class="ln-kartu ln-panel">
+          <h3>Tautan cepat</h3>
+          <p>Tempat-tempat yang sering dibuka saat mengurus situs ini.</p>
+          <div class="ln-tautan-daftar" id="tautan"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="ln-kaki">
+    <div class="ln-isi">
+      <span><span data-situs="nama">Langit Nusantara</span> · preferensi tersimpan lokal di browser</span>
+      <span>Data: NOAA/NCEP GFS</span>
+    </div>
+  </footer>
+
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const p = SITUS.pemilik;
+    const inisial = p.nama.split(/\s+/).map((k) => k[0]).slice(0, 2).join("").toUpperCase();
+    $("p-avatar").textContent = inisial;
+    $("p-nama").textContent = p.nama;
+    $("p-matkul").textContent = SITUS.matkul;
+
+    // Baris yang isinya kosong di SITUS.pemilik tidak ditampilkan.
+    const baris = [
+      ["NIM", p.nim], ["Program studi", p.prodi], ["Institusi", SITUS.institusi],
+      ["GitHub", p.github ? "@" + p.github : ""], ["Repositori", p.repo],
+    ].filter(([, v]) => v);
+    $("p-info").innerHTML = baris.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+
+    const repoUrl = `https://github.com/${p.github}/${p.repo}`;
+    $("p-github").href = repoUrl;
+
+    const situsUrl = `https://${p.github.toLowerCase()}.github.io/${p.repo}/`;
+    $("tautan").innerHTML = [
+      [repoUrl, "folder_code", "Repositori", "Kode sumber situs"],
+      [repoUrl + "/actions", "autorenew", "GitHub Actions", "Riwayat pembaruan data otomatis"],
+      ["data/output/gfs/catalog.json", "data_object", "catalog.json", "Katalog data mentah"],
+      [situsUrl, "public", "Alamat situs", situsUrl.replace("https://", "")],
+    ].map(([href, ikon, judul, ket]) => `<a href="${href}" target="_blank" rel="noopener">
+        <span class="material-symbols-outlined">${ikon}</span><span>${judul}<small>${ket}</small></span>
+        <span class="material-symbols-outlined panah">north_east</span></a>`).join("");
+
+    // Pilihan parameter favorit, ditambah satu pilihan "tanpa favorit".
+    const opsi = [["", { nama: "Tanpa favorit", ikon: "block" }], ...Object.entries(PARAMETER)];
+    const kini = favorit();
+    $("pilihan").innerHTML = opsi.map(([k, v], i) => `
+      <input type="radio" name="fav" id="fav-${i}" value="${k}" ${k === kini ? "checked" : ""} />
+      <label for="fav-${i}"><span class="material-symbols-outlined">${v.ikon}</span>${v.nama}</label>`).join("");
+
+    function tulisCatatan(k, baru) {
+      const c = $("catatan");
+      if (!k) { c.className = "ln-catatan"; c.textContent = "Belum dipilih. Peta terbuka dengan parameter bawaannya."; return; }
+      c.className = "ln-catatan" + (baru ? " ok" : "");
+      c.textContent = (baru ? "Tersimpan. " : "") + `Menu Peta akan membuka ${PARAMETER[k].nama}.`;
+    }
+    tulisCatatan(kini, false);
+
+    $("pilihan").addEventListener("change", (e) => {
+      const k = e.target.value;
+      try { k ? localStorage.setItem("ln-favorit", k) : localStorage.removeItem("ln-favorit"); } catch {}
+      pasangMenu();
+      tulisCatatan(k, true);
+    });
+  })();
+  </script>
+</body>
+</html>
