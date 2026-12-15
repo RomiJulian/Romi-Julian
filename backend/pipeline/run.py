@@ -104,6 +104,20 @@ def olah_hujan_harian(kunci: str, run: dt.datetime, langkah: list[int]) -> list[
     return hasil
 
 
+def langkah_harian(run: dt.datetime, langkah: list[int]) -> list[int]:
+    """Langkah yang menutup tanggal UTC penuh pertama sesudah jam run.
+
+    Akumulasi dikelompokkan per tanggal dan butuh delapan langkah dalam satu
+    tanggal. Dengan langkah 0 sampai 24 itu cuma terpenuhi run 00Z. Run 06,
+    12, dan 18Z, tiga dari empat run sehari, tidak pernah punya tanggal yang
+    genap, jadi lapisannya hilang diam diam. Karena itu langkahnya digeser ke
+    tengah malam UTC berikutnya. Untuk run 00Z hasilnya tetap f000 sampai f021.
+    """
+    mulai = (24 - run.hour) % 24
+    jumlah_hari = max(1, langkah[-1] // 24)
+    return list(range(mulai, mulai + 24 * jumlah_hari, 3))
+
+
 def susun_katalog(run: dt.datetime, per_lapisan: dict[str, list[dict]]) -> dict:
     """Susun catalog.json dari keterangan tiap bingkai.
 
@@ -160,7 +174,7 @@ def main() -> None:
         print(f"\nLapisan {kunci}")
         bersihkan(kunci)
         if kunci == "rain_accum_surface":
-            per_lapisan[kunci] = olah_hujan_harian(kunci, run, FORECAST_STEPS)
+            per_lapisan[kunci] = olah_hujan_harian(kunci, run, langkah_harian(run, FORECAST_STEPS))
         else:
             per_lapisan[kunci] = olah_lapisan_biasa(kunci, run, FORECAST_STEPS)
 
