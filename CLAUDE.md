@@ -161,6 +161,14 @@ elemen `[data-situs="nama"]` diisi dari situ. `situs.js` dimuat SEBELUM
 global baru di `situs.js` wajib berawalan `LN_` atau `ln` supaya tidak bentrok.
 `DATA_BASE` dan `ambilKatalog` sudah dipakai `app.js`.
 
+## Latar siang dan malam
+
+Peta memilih alasnya dari jam perangkat pembaca. Pukul 06:00 sampai 17:59 alas
+Esri Light Gray dan semua lapisan bertema "light", selebihnya Dark Gray dan
+"dark". Logikanya di `lnSiang()` dekat `LAYER_THEME` di `app.js`, dan bisa
+dipaksa lewat alamat, `peta.html?tema=siang` atau `?tema=malam`. Lapisan baru
+otomatis ikut, sebab `LAYER_THEME` diisi dari satu nilai `_temaWaktu`.
+
 ## Yang jangan dikerjakan
 
 Jangan meng-commit isi `frontend/data/output/`. Data dimasak ulang oleh GitHub

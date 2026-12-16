@@ -381,12 +381,34 @@ const LEGENDS = {
 };
 
 
+/* LATAR IKUT JAM, ditambahkan 16 Desember 2026 atas permintaan pemilik.
+   Siang, pukul 06:00 sampai 17:59 menurut jam perangkat pembaca, peta dasar
+   terang dan seluruh lapisan memakai tema "light". Malam gelap seperti semula.
+   Tema terang memang sudah didukung penuh di bawah, label, batas, dan partikel
+   angin ikut berubah warna, jadi yang diganti di sini cuma pilihannya.
+   Bisa dipaksa lewat alamat, ?tema=siang atau ?tema=malam, untuk mencoba. */
+function lnSiang() {
+  const paksa = new URLSearchParams(location.search).get("tema");
+  if (paksa === "siang") return true;
+  if (paksa === "malam") return false;
+  const h = new Date().getHours();
+  return h >= 6 && h < 18;
+}
+const LN_SIANG = lnSiang();
+document.documentElement.classList.toggle("peta-siang", LN_SIANG);
+/* Pergantian siang ke malam atau sebaliknya saat halaman terbuka. Dimuat ulang,
+   bukan ditukar di tempat, sebab partikel angin dan semua lapisan harus digambar
+   ulang dengan warna baru. Hash di alamat menyimpan parameter dan jamnya, jadi
+   tampilan kembali persis seperti sebelumnya. */
+setInterval(() => { if (lnSiang() !== LN_SIANG && !document.hidden) location.reload(); }, 60000);
+
 // Tema per-layer: "dark" = latar peta gelap (overlay putih); "light" = latar
 // terang (overlay gelap). Menentukan label/batas/partikel.
+const _temaWaktu = LN_SIANG ? "light" : "dark";
 const LAYER_THEME = {
-  wind_surface: "dark", rain_surface: "dark", rain_accum_surface: "dark",
-  temp_surface: "dark", humidity_surface: "dark", cloud_surface: "dark", pressure_surface: "dark",
-  storm_potential: "dark", cin_surface: "dark",
+  wind_surface: _temaWaktu, rain_surface: _temaWaktu, rain_accum_surface: _temaWaktu,
+  temp_surface: _temaWaktu, humidity_surface: _temaWaktu, cloud_surface: _temaWaktu, pressure_surface: _temaWaktu,
+  storm_potential: _temaWaktu, cin_surface: _temaWaktu,
 };
 
 // Override warna border batas administrasi per-layer (selain default tema).
@@ -835,7 +857,7 @@ const KREDIT_ALAS = PAKAI_CITRA
   ? "Peta dasar \u00a9 Esri, Maxar, Earthstar Geographics"
   : "Peta dasar \u00a9 Esri";
 L.tileLayer(PAKAI_CITRA ? ATAS_SATELIT_URL
-    : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_" + (LN_SIANG ? "Light" : "Dark") + "_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
   // Dinaikkan dari 12 jadi 16. Zoom-in maksimum peta sekarang ikut kerapatan
   // grid model dan bisa lewat 12, dan kalau alasnya berhenti duluan yang
   // kelihatan cuma latar hitam polos. Esri World Dark Gray native sampai 16.
@@ -2601,9 +2623,18 @@ function renderSearch(q) {
     ? res.map((p) => `<div class="search-item" data-lat="${p.lat}" data-lon="${p.lon}">${p.n}</div>`).join("")
     : '<div class="search-empty">Tak ada hasil</div>';
 }
+let lnPenandaCari = null;
 function pickPlace(lat, lon, name) {
   map.setView([lat, lon], 8, { animate: true });
   $("search-box")?.classList.remove("open");
+  /* Penanda tempat yang dipilih, supaya kelihatan daerah mana yang dituju.
+     Cuma satu, pilihan berikutnya menggantikannya. */
+  if (lnPenandaCari) map.removeLayer(lnPenandaCari);
+  lnPenandaCari = L.circleMarker([lat, lon], {
+    radius: 7, weight: 2, color: "#ffffff", fillColor: "#5DEBD7", fillOpacity: 1,
+  }).addTo(map).bindTooltip(name, { permanent: true, direction: "top", offset: [0, -8], className: "ln-tip-tempat" });
+  const inp = $("search-input"); if (inp) { inp.value = name; inp.blur(); }
+  const res = $("search-results"); if (res) res.innerHTML = "";
 }
 
 // ================= LABEL & IKON KONDISI PER KOTA =================
@@ -3592,7 +3623,12 @@ async function init() {
     $("search-btn")?.addEventListener("click", () => {
       if (sbox.classList.toggle("open")) { loadPlaces(); sin.focus(); }
     });
-    sin?.addEventListener("input", (e) => renderSearch(e.target.value));
+    /* Daftar kota DULU cuma dimuat waktu #search-btn ditekan, padahal tombol
+       itu disembunyikan sejak kotak cari dibuat langsung bisa diketik. Akibatnya
+       daftarnya tidak pernah termuat dan pencarian selalu kosong. Sekarang
+       dimuat begitu kotaknya disentuh, lalu hasilnya digambar sesudah siap. */
+    sin?.addEventListener("focus", () => loadPlaces().then(() => renderSearch(sin.value)));
+    sin?.addEventListener("input", (e) => loadPlaces().then(() => renderSearch(e.target.value)));
     sin?.addEventListener("keydown", (e) => {
       if (e.key === "Escape") sbox.classList.remove("open");
       if (e.key === "Enter") {

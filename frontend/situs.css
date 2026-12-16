@@ -341,3 +341,17 @@
 .ln-tautan-daftar a .material-symbols-outlined { color: var(--ln-aksen); font-size: 19px; }
 .ln-tautan-daftar a small { display: block; color: var(--ln-samar); font-size: 11.5px; margin-top: 2px; }
 .ln-tautan-daftar a .panah { margin-left: auto; color: var(--ln-samar); }
+
+/* Nama tempat hasil pencarian di peta. */
+.leaflet-tooltip.ln-tip-tempat {
+  background: rgba(7, 10, 15, .85); color: #fff; border: 0.7px solid rgba(255, 255, 255, .25);
+  border-radius: 6px; box-shadow: none; padding: 4px 9px;
+  font-family: var(--ln-font); font-size: 12px; font-weight: 300; letter-spacing: .03em;
+}
+.leaflet-tooltip.ln-tip-tempat::before { display: none; }
+
+/* Peta siang. Zoom peta pecahan, jadi di antara ubin alas ada celah setipis
+   rambut. Latar wadah peta aslinya biru tua, tidak terlihat di alas gelap,
+   tapi di alas terang celah itu jadi garis gelap yang membentuk kotak. Latar
+   wadahnya disamakan dengan warna laut alas terang supaya celahnya hilang. */
+.peta-siang #map.leaflet-container, .peta-siang #stage { background: #d1d1d6; }
