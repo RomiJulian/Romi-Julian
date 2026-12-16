@@ -19,6 +19,7 @@ frontend/index.html          Beranda, ringkasan data dan kartu parameter
 frontend/peta.html           kerangka antarmuka peta
 frontend/data.html           tabel katalog, nilai puncak tiap langkah
 frontend/akun.html           profil pemilik dan parameter favorit
+frontend/prakiraan.js        panel prakiraan kota dan daftar parameter kanan di peta
 frontend/situs.js            nama situs, menu kanan atas, keterangan parameter
 frontend/situs.css           gaya Beranda, Data, Akun, dan menu
 frontend/app.js              peta, panel, slider, legenda
@@ -152,6 +153,28 @@ lima jam sesudahnya. Meminta run yang belum terbit dijawab bukan GRIB, dan
 
 Tidak ada kunci API dan tidak ada sandi di mana pun di repo ini. Kalau sebuah
 perubahan tampak menuntutnya, berhenti dan tanyakan dulu.
+
+## Prakiraan kota, titik.json
+
+Selain gambar, pipeline menulis `frontend/data/output/gfs/titik.json`, deret
+prakiraan tiap 3 jam untuk 514 kota dan kabupaten dari
+`frontend/data/id_places.json`. Nilainya diambil dari sel kisi terdekat,
+memakai array yang sama dengan gambar peta, jadi angkanya tidak mungkin
+berbeda dari warnanya. Lapisan yang disampel diatur `TITIK_VAR` di config.
+
+Bentuknya `times` (ISO Z), `places` ([nama, lat, lon]), dan
+`series[nama][tempat][waktu]`. Ini berkas TAMBAHAN, catalog.json tidak
+berubah bentuk. Bingkai membawa kunci sementara `_titik` dari render.py, dan
+`tulis_titik()` membuangnya sebelum katalog disusun, jadi panggilan itu harus
+tetap di depan `susun_katalog()`.
+
+Panel di peta (`prakiraan.js`) dan halaman Data membaca berkas ini lewat
+`lnAmbilTitik()` dan `lnRingkasTempat()` di `situs.js`. Kategori hujan per jam
+dan per hari mengikuti BMKG, dan zona WIB/WITA/WIT dihampiri dari bujur.
+
+Jangkauan prakiraan sekarang 0 sampai 120 jam tiap 3 jam, 41 langkah. Satu
+run penuh di Actions sekitar 10 sampai 15 menit dan keluarannya sekitar
+300 MB, terutama velocity JSON angin.
 
 ## Nama situs
 

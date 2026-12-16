@@ -60,6 +60,21 @@
       </table>
     </div>
 
+    <section class="ln-bagian" id="kota" style="margin-top:56px">
+      <span class="ln-label">Prakiraan kota</span>
+      <h2 class="ln-judul-bagian">Cuaca 514 kota dan kabupaten</h2>
+      <p class="ln-teks-redup">Disampel dari kisi GFS yang sama dengan peta, di sel terdekat tiap kota. Hujan dijumlahkan
+        per hari waktu setempat dan dikategorikan menurut BMKG. Klik nama kota untuk membukanya di peta.</p>
+      <div class="ln-hari-pilih" id="kota-hari"></div>
+      <div class="ln-peringkat" id="kota-peringkat"><div class="ln-kartu ln-pesan">Memuat prakiraan kota…</div></div>
+      <div class="ln-kartu ln-tabel-wadah" style="margin-top:18px">
+        <table class="ln-tabel">
+          <thead><tr><th>Ibu kota provinsi</th><th>Kondisi</th><th class="angka">Suhu</th><th class="angka">Terasa</th><th class="angka">Hujan</th><th class="angka">Angin</th><th>Catatan</th></tr></thead>
+          <tbody id="kota-tabel"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="ln-bagian" style="margin-top:56px">
       <span class="ln-label">Kamus parameter</span>
       <h2 class="ln-judul-bagian">Arti setiap lapisan</h2>
@@ -145,7 +160,7 @@
 
       $("ringkas").innerHTML = `
         <div class="ln-kartu"><dt>Run model</dt><dd>${wib(kat.run_time, "tanggal")}, ${wib(kat.run_time, "jam")}<small>${kat.run_time}</small></dd></div>
-        <div class="ln-kartu"><dt>Dimasak</dt><dd>${sejak(kat.generated_at)}<small>${wib(kat.generated_at)}</small></dd></div>
+        <div class="ln-kartu" title="Waktu GitHub Actions selesai mengunduh GRIB dari NOAA dan mengolahnya jadi gambar peta"><dt>Diproses</dt><dd>${sejak(kat.generated_at)}<small>${wib(kat.generated_at)} oleh GitHub Actions</small></dd></div>
         <div class="ln-kartu"><dt>Isi</dt><dd>${kunci.length} lapisan<small>${totalBingkai} bingkai, ${totalBingkai * 2} berkas</small></dd></div>
         <div class="ln-kartu"><dt>Wilayah</dt><dd>${b != null ? `${b}°–${t}° BT` : "—"}<small>${b != null ? `${lin(s)} sampai ${lin(u)}` : ""}</small></dd></div>`;
 
@@ -177,6 +192,59 @@
       $("ringkas").innerHTML = "";
       $("tabel").innerHTML = `<tr><td colspan="6" class="ln-pesan">Belum ada data. Jalankan
         <code>python3 -m backend.pipeline.run</code> dari akar repo, lalu muat ulang halaman ini.</td></tr>`;
+    });
+
+    /* ---------- Prakiraan kota dari titik.json ---------- */
+    const IBU_KOTA = ["Kota Banda Aceh", "Kota Medan", "Kota Padang", "Kota Pekanbaru", "Kota Jambi",
+      "Kota Palembang", "Kota Pangkal Pinang", "Kota Bengkulu", "Kota Bandar Lampung", "Kota Tanjung Pinang",
+      "Kota Serang", "Kota Administrasi Jakarta Pusat", "Kota Bandung", "Kota Semarang",
+      "Kota Yogyakarta", "Kota Surabaya", "Kota Denpasar", "Kota Mataram", "Kota Kupang",
+      "Kota Pontianak", "Kota Palangka Raya", "Kota Banjarmasin", "Kota Samarinda",
+      "Kabupaten Bulungan", "Kota Manado", "Kota Palu", "Kota Makassar", "Kota Kendari",
+      "Kota Gorontalo", "Kabupaten Mamuju", "Kota Ambon", "Kota Ternate",
+      "Kota Jayapura", "Kabupaten Manokwari", "Kota Sorong"];
+    const pendek = (n) => n.replace(/^(Kabupaten|Kota)( Administrasi)? /, "");
+    const tautKota = (n) => `<a href="peta.html" data-kota="${n}">${pendek(n)}</a>`;
+    lnAmbilTitik().then((titik) => {
+      const semua = titik.places.map((_, i) => lnRingkasTempat(titik, i));
+      const jumlahHari = Math.min(...semua.map((r) => r.hari.length));
+      let pilih = jumlahHari > 1 ? 1 : 0;   // bawaan: besok, hari penuh pertama
+      const gambar = () => {
+        $("kota-hari").innerHTML = Array.from({ length: jumlahHari }, (_, k) => {
+          const d = semua[0].hari[k].lok;
+          return `<button type="button" class="${k === pilih ? "aktif" : ""}" data-k="${k}">${k === 0 ? "Hari ini" : k === 1 ? "Besok" : LN_HARI_PANJANG[d.getUTCDay()]}<small>${d.getUTCDate()} ${LN_BULAN[d.getUTCMonth()]}</small></button>`;
+        }).join("");
+        $("kota-hari").querySelectorAll("button").forEach((b) => b.onclick = () => { pilih = +b.dataset.k; gambar(); });
+        const h = semua.map((r) => ({ r, h: r.hari[pilih] }));
+        const urut = (f) => [...h].sort((a, b) => f(b) - f(a)).slice(0, 8);
+        const daftar = (judul, ikon, isi, nilai) => `<div class="ln-kartu"><h3><span class="material-symbols-outlined">${ikon}</span>${judul}</h3><ol>${isi.map((x) =>
+          `<li>${tautKota(x.r.nama)}<b>${nilai(x)}</b></li>`).join("")}</ol></div>`;
+        const basah = h.filter((x) => x.h.hujan >= 20).length;
+        $("kota-peringkat").innerHTML =
+          `<div class="ln-kartu ln-ringkas-kota"><h3><span class="material-symbols-outlined">summarize</span>Sekilas</h3>
+             <p><b>${basah}</b> dari ${h.length} kota/kabupaten hujan sedang atau lebih (≥20 mm).</p>
+             <p><b>${h.filter((x) => x.h.hujan >= 50).length}</b> hujan lebat atau lebih (≥50 mm).</p>
+             <p><b>${h.filter((x) => x.h.anginMaks >= 22).length}</b> angin kencang (≥22 knot).</p>
+             <p><b>${h.filter((x) => x.h.terasaMaks >= 41).length}</b> terasa sangat panas (≥41 °C).</p></div>` +
+          daftar("Hujan terbanyak", "rainy", urut((x) => x.h.hujan), (x) => `${angka(x.h.hujan, 0)} mm`) +
+          daftar("Terasa paling panas", "heat", urut((x) => x.h.terasaMaks), (x) => `${angka(x.h.terasaMaks, 0)} °C`) +
+          daftar("Angin terkencang", "air", urut((x) => x.h.anginMaks), (x) => `${angka(x.h.anginMaks, 0)} kt`);
+        $("kota-tabel").innerHTML = IBU_KOTA.map((n) => semua.find((r) => r.nama === n)).filter(Boolean).map((r) => {
+          const d = r.hari[pilih], w = lnPeringatan(d);
+          return `<tr><td>${tautKota(r.nama)}<small style="display:block;color:var(--ln-samar)">${r.zona.nama}</small></td>
+            <td><span class="material-symbols-outlined ${d.kondisi.kelas}" style="vertical-align:-6px">${d.kondisi.ikon}</span> ${d.kategori.tingkat ? d.kategori.kata : d.kondisi.kata}</td>
+            <td class="angka">${angka(d.min, 0)}–${angka(d.max, 0)} °C</td>
+            <td class="angka">${angka(d.terasaMaks, 0)} °C</td>
+            <td class="angka">${angka(d.hujan, 0)} mm</td>
+            <td class="angka">${angka(d.anginMaks, 0)} kt</td>
+            <td>${w.map((x) => `<span class="ln-catatan">${x.kata}</span>`).join(" ") || '<span style="color:var(--ln-samar)">—</span>'}</td></tr>`;
+        }).join("");
+        document.querySelectorAll("a[data-kota]").forEach((a) => a.onclick = () => localStorage.setItem("ln-kota", a.dataset.kota));
+      };
+      gambar();
+    }).catch(() => {
+      $("kota-peringkat").innerHTML = `<div class="ln-kartu ln-pesan">Prakiraan kota belum tersedia. Jalankan workflow
+        <b>Perbarui data</b> sekali lagi supaya berkas <code>titik.json</code> ikut dibuat.</div>`;
     });
   })();
   </script>

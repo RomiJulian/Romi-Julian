@@ -2624,8 +2624,10 @@ function renderSearch(q) {
     : '<div class="search-empty">Tak ada hasil</div>';
 }
 let lnPenandaCari = null;
-function pickPlace(lat, lon, name) {
-  map.setView([lat, lon], 8, { animate: true });
+function pickPlace(lat, lon, name, opsi = {}) {
+  // tanpaZoom dipakai klik peta dan kota bawaan panel prakiraan, supaya
+  // tampilan seluruh Indonesia tidak tiba tiba diperbesar.
+  if (!opsi.tanpaZoom) map.setView([lat, lon], 8, { animate: true });
   $("search-box")?.classList.remove("open");
   /* Penanda tempat yang dipilih, supaya kelihatan daerah mana yang dituju.
      Cuma satu, pilihan berikutnya menggantikannya. */
@@ -2635,6 +2637,8 @@ function pickPlace(lat, lon, name) {
   }).addTo(map).bindTooltip(name, { permanent: true, direction: "top", offset: [0, -8], className: "ln-tip-tempat" });
   const inp = $("search-input"); if (inp) { inp.value = name; inp.blur(); }
   const res = $("search-results"); if (res) res.innerHTML = "";
+  // Panel prakiraan kota, prakiraan.js.
+  if (typeof lnBukaKota === "function") lnBukaKota(name);
 }
 
 // ================= LABEL & IKON KONDISI PER KOTA =================

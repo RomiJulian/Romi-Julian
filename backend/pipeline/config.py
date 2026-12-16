@@ -54,10 +54,27 @@ GFS = {
     "filter_url": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl",
 }
 
-# Langkah prakiraan yang diambil, dalam jam. 0 sampai 24 tiap 3 jam, sembilan
-# bingkai. Dilebarkan dengan mengubah angka ketiga, misalnya range(0, 73, 3)
-# untuk tiga hari penuh.
-FORECAST_STEPS = list(range(0, 25, 3))
+# Langkah prakiraan yang diambil, dalam jam. 0 sampai 120 tiap 3 jam, 41
+# bingkai, lima hari penuh, supaya panel prakiraan kota bisa menampilkan lima
+# kolom hari seperti windy.com. Dulu range(0, 25, 3), sehari saja.
+# Mengecilkannya aman, panel kota ikut menyesuaikan jumlah harinya sendiri.
+FORECAST_STEPS = list(range(0, 121, 3))
+
+# Daftar kota dan kabupaten yang deret prakiraannya disampel ke titik.json.
+# Berkas yang sama dipakai kotak pencarian peta, jadi namanya selalu cocok.
+TEMPAT_FILE = AKAR / "frontend" / "data" / "id_places.json"
+
+# Lapisan yang disampel per kota, kunci LAYERS ke nama singkat di titik.json.
+# Angin menghasilkan dua deret, "wind" (knot) dan "wdir" (derajat asal angin).
+TITIK_VAR = {
+    "temp_surface": "temp",
+    "rain_surface": "rain",
+    "wind_surface": "wind",
+    "humidity_surface": "rh",
+    "cloud_surface": "cloud",
+    "pressure_surface": "pres",
+    "storm_potential": "cape",
+}
 
 # ---------------------------------------------------------------------------
 # Daftar parameter yang dimasak pipeline ini.

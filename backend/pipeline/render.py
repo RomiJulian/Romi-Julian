@@ -346,8 +346,37 @@ def _keterangan_dasar(kunci: str, run: dt.datetime, fstep: int, kisi: dict) -> d
     }
 
 
+def indeks_titik(kisi: dict, tempat: list[dict]) -> list[tuple[int, int] | None]:
+    """Baris dan kolom sel kisi terdekat untuk tiap tempat.
+
+    Kisi sudah diarahkan _arahkan(), jadi baris 0 utara dan kolom 0 barat.
+    Tempat di luar kisi mendapat None.
+    """
+    dlon = (kisi["east"] - kisi["west"]) / max(1, kisi["width"] - 1)
+    dlat = (kisi["north"] - kisi["south"]) / max(1, kisi["height"] - 1)
+    hasil = []
+    for t in tempat:
+        c = int(round((t["lon"] - kisi["west"]) / dlon))
+        r = int(round((kisi["north"] - t["lat"]) / dlat))
+        ok = 0 <= r < kisi["height"] and 0 <= c < kisi["width"]
+        hasil.append((r, c) if ok else None)
+    return hasil
+
+
+def sampel(nilai: np.ndarray, sel: list, desimal: int = 1) -> list:
+    """Nilai di sel tiap tempat, None kalau di luar kisi atau tanpa data."""
+    keluar = []
+    for rc in sel:
+        if rc is None:
+            keluar.append(None)
+            continue
+        x = float(nilai[rc])
+        keluar.append(None if np.isnan(x) else round(x, desimal))
+    return keluar
+
+
 def olah_angin(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
-               folder: Path = OUTPUT_DIR) -> dict:
+               folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None) -> dict:
     """Olah satu GRIB angin menjadi gambar kecepatan, PNG data, dan velocity JSON."""
     lapisan = LAYERS[kunci]
     u, v, kisi = baca_angin(berkas_grib)
@@ -372,19 +401,29 @@ def olah_angin(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
         "speed_knots_max": round(float(np.nanmax(knot)), 1),
     })
     (folder / f"{nama}.json").write_text(json.dumps(keterangan, indent=2))
+    if tempat:
+        # Kunci berawalan garis bawah tidak ikut ke catalog.json, cuma ke titik.json.
+        sel = indeks_titik(kisi, tempat)
+        # Arah asal angin, derajat dari utara searah jarum jam, cara meteorologi.
+        arah = (270.0 - np.degrees(np.arctan2(v, u))) % 360.0
+        keterangan["_titik"] = {"wind": sampel(knot, sel, 0), "wdir": sampel(arah, sel, 0)}
     return keterangan
 
 
 def olah_skalar(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
-                folder: Path = OUTPUT_DIR) -> dict:
+                folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None,
+                nama_titik: str | None = None) -> dict:
     """Olah satu GRIB skalar menjadi satu gambar dan satu berkas keterangan."""
     lapisan = LAYERS[kunci]
     nilai, kisi = baca_skalar(berkas_grib, lapisan.get("filter_keys"))
     # Ke satuan tampilan. Kali dulu baru tambah, jadi Kelvin ke Celsius memakai
     # offset dan Pascal ke hektopascal memakai to_unit.
     nilai = nilai * float(lapisan.get("to_unit", 1.0)) + float(lapisan.get("offset", 0.0))
-    return tulis_bingkai_skalar(nilai, kisi, kunci, run,
-                                run + dt.timedelta(hours=fstep), f"f{fstep:03d}", folder)
+    ket = tulis_bingkai_skalar(nilai, kisi, kunci, run,
+                               run + dt.timedelta(hours=fstep), f"f{fstep:03d}", folder)
+    if tempat and nama_titik:
+        ket["_titik"] = {nama_titik: sampel(nilai, indeks_titik(kisi, tempat), 1)}
+    return ket
 
 
 def tulis_bingkai_skalar(nilai: np.ndarray, kisi: dict, kunci: str, run: dt.datetime,
