@@ -186,7 +186,13 @@ repo. Client secret TIDAK dipakai dan tidak boleh ditaruh di repo.
 Tanpa server, JWT dari Google hanya dibuka untuk tampilan (nama, email, foto)
 lalu disimpan di localStorage `ln-akun`, dibaca `lnAkun()`. Jangan memakainya
 sebagai bukti identitas untuk apa pun. Asal yang diizinkan di Google Cloud
-harus memuat alamat Pages dan alamat dev_server yang dipakai.
+harus memuat alamat Pages dan alamat dev_server yang dipakai
+(`https://romijulian.github.io`, `http://127.0.0.1:8090`).
+
+`SITUS.wajibMasuk` menyalakan gerbang login di semua halaman kecuali Akun
+dan Privasi (`LN_HALAMAN_BEBAS`). Halaman privasi WAJIB tetap terbuka, Google
+memeriksanya. Gerbang ini cuma menyembunyikan tampilan, berkas data tetap
+bisa diunduh langsung, jadi jangan menaruh apa pun yang rahasia di situs.
 
 ## Nama situs
 

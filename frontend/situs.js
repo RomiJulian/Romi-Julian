@@ -27,7 +27,10 @@ const SITUS = {
      dirancang tampil di halaman web, jadi aman ditulis di sini. Yang rahasia
      itu "client secret", dan itu TIDAK dipakai dan JANGAN ditaruh di repo.
      Kosong berarti tombol login diganti petunjuk cara mengisinya. */
-  googleClientId: "",
+  googleClientId: "129829872660-ol4q78iar12mm3c64ajqfrf4mri438o2.apps.googleusercontent.com",
+  // Wajib masuk sebelum melihat isi situs. Halaman Akun dan Privasi selalu
+  // terbuka, Google mewajibkan kebijakan privasi bisa dibaca tanpa login.
+  wajibMasuk: true,
 };
 
 const LN_KATALOG = "data/output/gfs/catalog.json";
@@ -365,4 +368,75 @@ function lnPeringatan(h) {
   return p;
 }
 
-document.addEventListener("DOMContentLoaded", pasangMenu);
+/* ===================== GERBANG LOGIN =====================
+   Situs statis tidak bisa benar benar mengunci berkas, jadi ini pintu depan
+   tampilan saja: isi halaman disembunyikan sampai pengunjung masuk Google.
+   Kelas ln-terkunci dipasang SEGERA (skrip ini di <head>) supaya isi halaman
+   tidak sempat berkedip sebelum gerbangnya muncul. */
+const LN_HALAMAN_BEBAS = ["akun", "privasi"];
+function lnBukaJwt(jwt) {
+  const b64 = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const biner = atob(b64.padEnd(b64.length + (4 - b64.length % 4) % 4, "="));
+  return JSON.parse(decodeURIComponent([...biner].map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")));
+}
+let _lnGisJanji = null;
+function lnMuatGis() {
+  if (!_lnGisJanji) _lnGisJanji = new Promise((ok, gagal) => {
+    if (window.google && google.accounts) return ok();
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = ok;
+    s.onerror = () => { _lnGisJanji = null; gagal(new Error("GIS gagal dimuat")); };
+    document.head.appendChild(s);
+  });
+  return _lnGisJanji;
+}
+const _lnPerluGerbang = () => SITUS.googleClientId && SITUS.wajibMasuk && !lnAkun();
+if (_lnPerluGerbang()) document.documentElement.classList.add("ln-terkunci");
+
+function lnPasangGerbang() {
+  const halaman = document.body.dataset.halaman || "";
+  if (!_lnPerluGerbang() || LN_HALAMAN_BEBAS.includes(halaman)) {
+    document.documentElement.classList.remove("ln-terkunci");
+    return;
+  }
+  const g = document.createElement("div");
+  g.id = "ln-gerbang";
+  g.setAttribute("role", "dialog");
+  g.setAttribute("aria-modal", "true");
+  g.innerHTML = `
+    <div class="ln-gerbang-kartu">
+      <img src="img/logo-langit-nusantara.svg" alt="" width="72" height="72" />
+      <h1>${lnAman(SITUS.nama)}</h1>
+      <p>${lnAman(SITUS.sub)}</p>
+      <div class="ln-gerbang-pisah"></div>
+      <p class="ln-gerbang-ajak">Masuk dengan akun Google untuk melanjutkan.</p>
+      <div id="ln-gerbang-tombol"><span class="ln-gerbang-muat">Memuat tombol login…</span></div>
+      <small>Hanya nama, email, dan foto yang dipakai, disimpan di browser ini saja.
+        <a href="privasi.html">Kebijakan privasi</a></small>
+    </div>`;
+  document.body.appendChild(g);
+  lnMuatGis().then(() => {
+    google.accounts.id.initialize({
+      client_id: SITUS.googleClientId,
+      callback: (jawab) => {
+        const d = lnBukaJwt(jawab.credential);
+        lnSimpanAkun({ nama: d.name || d.email, email: d.email, foto: d.picture || "", masuk: new Date().toISOString() });
+        g.remove();
+        document.documentElement.classList.remove("ln-terkunci");
+        pasangMenu();
+        // Peta dan grafik dihitung waktu tersembunyi, ukurannya perlu disegarkan.
+        window.dispatchEvent(new Event("resize"));
+      },
+    });
+    google.accounts.id.renderButton(document.getElementById("ln-gerbang-tombol"),
+      { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", locale: "id", width: 260 });
+    google.accounts.id.prompt();
+  }).catch(() => {
+    document.getElementById("ln-gerbang-tombol").innerHTML =
+      '<span class="ln-gerbang-muat">Layanan login Google tidak bisa dimuat. Periksa koneksi lalu muat ulang halaman.</span>';
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => { pasangMenu(); lnPasangGerbang(); });
