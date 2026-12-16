@@ -537,3 +537,16 @@
 .ln-ringkas-kota p { margin: 6px 0; font-size: 13.5px; }
 .ln-ringkas-kota b { color: var(--ln-aksen); font-size: 18px; }
 .ln-catatan { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(250,204,21,.14); color: #fde68a; margin: 2px 0; }
+
+/* Login Google. */
+.situs-nav .nav-avatar { overflow: hidden; }
+.situs-nav .nav-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.situs-nav .nav-avatar .material-symbols-outlined { font-size: 17px; }
+.ln-masuk { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.ln-masuk-foto { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: linear-gradient(135deg, var(--ln-biru), var(--ln-aksen)); display: grid; place-items: center; font-size: 22px; font-weight: 600; color: #fff; }
+.ln-masuk-teks { flex: 1; min-width: 200px; }
+.ln-masuk-teks b { display: block; font-size: 18px; font-weight: 500; }
+.ln-masuk-teks small { color: var(--ln-samar); }
+.ln-langkah { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.75; color: var(--ln-samar); }
+.ln-langkah code { font-size: 12.5px; }
+#g-tombol { min-height: 44px; }

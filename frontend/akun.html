@@ -27,8 +27,8 @@
     <div class="ln-kepala-halaman">
       <span class="ln-label">Akun</span>
       <h1>Profil &amp; preferensi</h1>
-      <p class="ln-teks-redup">Situs ini statis di GitHub Pages, jadi tidak ada login. Preferensi di bawah disimpan
-        di browser ini saja dan tidak dikirim ke mana pun.</p>
+      <p class="ln-teks-redup">Masuk dengan akun Google untuk menampilkan nama dan fotomu di menu. Situs ini statis di
+        GitHub Pages, tanpa server, jadi profil dan preferensi disimpan di browser ini saja dan tidak dikirim ke mana pun.</p>
     </div>
 
     <div class="ln-akun">
@@ -41,6 +41,11 @@
       </aside>
 
       <div>
+        <section class="ln-kartu ln-panel" id="panel-google">
+          <h3>Akun Google</h3>
+          <div id="g-isi"><p>Memuat…</p></div>
+        </section>
+
         <section class="ln-kartu ln-panel">
           <h3>Parameter favorit</h3>
           <p>Menu <b>Peta</b> di kanan atas akan langsung membuka parameter ini.</p>
@@ -59,12 +64,87 @@
 
   <footer class="ln-kaki">
     <div class="ln-isi">
-      <span><span data-situs="nama">Langit Nusantara</span> · preferensi tersimpan lokal di browser</span>
+      <span><span data-situs="nama">Langit Nusantara</span> · profil dan preferensi tersimpan lokal di browser</span>
       <span>Data: NOAA/NCEP GFS</span>
     </div>
   </footer>
 
   <script>
+  /* ---------- Login Google (Google Identity Services) ----------
+     Tombolnya dari Google. Sesudah masuk, Google memberi "credential", sebuah
+     JWT berisi nama, email, dan foto. Tanpa server, JWT itu dibuka di sini
+     cuma untuk TAMPILAN, tidak dipakai sebagai bukti apa pun, dan disimpan
+     di localStorage lewat lnSimpanAkun(). */
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const isi = $("g-isi");
+
+    function bukaJwt(jwt) {
+      const b64 = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const biner = atob(b64.padEnd(b64.length + (4 - b64.length % 4) % 4, "="));
+      const utf8 = decodeURIComponent([...biner].map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join(""));
+      return JSON.parse(utf8);
+    }
+
+    function gambarMasuk(akun) {
+      const foto = akun.foto
+        ? `<img class="ln-masuk-foto" src="${lnAman(akun.foto)}" alt="" referrerpolicy="no-referrer" />`
+        : `<div class="ln-masuk-foto">${lnInisial(akun.nama)}</div>`;
+      isi.innerHTML = `<div class="ln-masuk">${foto}
+        <div class="ln-masuk-teks"><small>Masuk sebagai</small><b>${lnAman(akun.nama)}</b><small>${lnAman(akun.email)}</small></div>
+        <button class="ln-tombol" id="g-keluar" type="button"><span class="material-symbols-outlined">logout</span>Keluar</button></div>`;
+      $("g-keluar").onclick = () => {
+        if (window.google && google.accounts) {
+          google.accounts.id.disableAutoSelect();
+          if (akun.email) google.accounts.id.revoke(akun.email, () => {});
+        }
+        lnSimpanAkun(null);
+        pasangMenu();
+        gambarBelum();
+      };
+    }
+
+    function gambarBelum() {
+      isi.innerHTML = `<p>Belum masuk. Nama dan fotomu akan tampil di menu kanan atas di semua halaman.</p><div id="g-tombol"></div>`;
+      if (window.google && google.accounts) google.accounts.id.renderButton($("g-tombol"),
+        { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", locale: "id" });
+    }
+
+    function sesudahMasuk(jawab) {
+      const d = bukaJwt(jawab.credential);
+      const akun = { nama: d.name || d.email, email: d.email, foto: d.picture || "", masuk: new Date().toISOString() };
+      lnSimpanAkun(akun);
+      pasangMenu();
+      gambarMasuk(akun);
+    }
+
+    if (!SITUS.googleClientId) {
+      isi.innerHTML = `<p>Login Google belum disetel. Pemilik situs perlu mengisi <code>googleClientId</code> di
+        <code>frontend/situs.js</code> dengan OAuth Client ID dari Google Cloud Console.</p>
+        <ol class="ln-langkah">
+          <li>Buka <b>console.cloud.google.com</b>, buat proyek baru.</li>
+          <li><b>Google Auth Platform</b>, isi nama aplikasi dan email, pilih <b>External</b>.</li>
+          <li><b>Clients → Create client → Web application</b>.</li>
+          <li><b>Authorized JavaScript origins</b>: <code>${location.origin}</code></li>
+          <li>Salin Client ID yang berakhiran <code>.apps.googleusercontent.com</code>.</li>
+        </ol>`;
+      return;
+    }
+
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => {
+      google.accounts.id.initialize({ client_id: SITUS.googleClientId, callback: sesudahMasuk, auto_select: false });
+      const akun = lnAkun();
+      akun ? gambarMasuk(akun) : gambarBelum();
+    };
+    s.onerror = () => { isi.innerHTML = "<p>Layanan login Google tidak bisa dimuat. Periksa koneksi lalu muat ulang.</p>"; };
+    document.head.appendChild(s);
+    const akun = lnAkun();
+    if (akun) gambarMasuk(akun);
+  })();
+
   (function () {
     const $ = (id) => document.getElementById(id);
     const p = SITUS.pemilik;

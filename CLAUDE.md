@@ -176,6 +176,18 @@ Jangkauan prakiraan sekarang 0 sampai 120 jam tiap 3 jam, 41 langkah. Satu
 run penuh di Actions sekitar 10 sampai 15 menit dan keluarannya sekitar
 300 MB, terutama velocity JSON angin.
 
+## Login Google
+
+Halaman Akun memakai Google Identity Services. Satu satunya isian adalah
+`SITUS.googleClientId` di `frontend/situs.js`, OAuth Client ID tipe Web
+application. Client ID itu pengenal publik, bukan rahasia, jadi boleh ada di
+repo. Client secret TIDAK dipakai dan tidak boleh ditaruh di repo.
+
+Tanpa server, JWT dari Google hanya dibuka untuk tampilan (nama, email, foto)
+lalu disimpan di localStorage `ln-akun`, dibaca `lnAkun()`. Jangan memakainya
+sebagai bukti identitas untuk apa pun. Asal yang diizinkan di Google Cloud
+harus memuat alamat Pages dan alamat dev_server yang dipakai.
+
 ## Nama situs
 
 Judul situs ditulis di satu tempat, `SITUS` di `frontend/situs.js`. Semua

@@ -21,6 +21,13 @@ const SITUS = {
     github: "RomiJulian",
     repo: "Romi-Julian",
   },
+  /* Login Google (Google Identity Services). Isi dengan OAuth Client ID tipe
+     "Web application" dari Google Cloud Console, bentuknya
+     "1234-abcd.apps.googleusercontent.com". Client ID BUKAN rahasia, memang
+     dirancang tampil di halaman web, jadi aman ditulis di sini. Yang rahasia
+     itu "client secret", dan itu TIDAK dipakai dan JANGAN ditaruh di repo.
+     Kosong berarti tombol login diganti petunjuk cara mengisinya. */
+  googleClientId: "",
 };
 
 const LN_KATALOG = "data/output/gfs/catalog.json";
@@ -99,6 +106,18 @@ function favorit() {
   try { return localStorage.getItem("ln-favorit") || ""; } catch { return ""; }
 }
 
+/* Akun Google yang sedang masuk, disimpan di localStorage browser ini saja.
+   Situs statis tidak punya server, jadi tidak ada yang dikirim ke mana pun. */
+const LN_AKUN = "ln-akun";
+function lnAkun() {
+  try { return JSON.parse(localStorage.getItem(LN_AKUN) || "null"); } catch { return null; }
+}
+function lnSimpanAkun(a) {
+  try { a ? localStorage.setItem(LN_AKUN, JSON.stringify(a)) : localStorage.removeItem(LN_AKUN); } catch {}
+}
+const lnInisial = (nama) => String(nama || "?").split(/\s+/).map((k) => k[0]).slice(0, 2).join("").toUpperCase();
+const lnAman = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
 function pasangMenu() {
   const halaman = document.body.dataset.halaman || "";
   const fav = favorit();
@@ -111,9 +130,14 @@ function pasangMenu() {
         <span class="material-symbols-outlined">${m.ikon}</span><span class="nav-lbl">${m.label}</span></a>`;
     }).join("");
     const akunAktif = halaman === "akun" ? ' aria-current="page"' : "";
-    const inisial = SITUS.pemilik.nama.split(/\s+/).map((k) => k[0]).slice(0, 2).join("").toUpperCase();
-    nav.innerHTML = `${tautan}<a class="nav-akun" href="akun.html"${akunAktif} title="Akun">
-      <span class="nav-avatar">${inisial}</span><span class="nav-lbl">Akun</span></a>`;
+    // Sudah masuk Google: foto dan nama depannya. Belum: ikon orang dan "Masuk".
+    const akun = lnAkun();
+    const avatar = !akun ? '<span class="material-symbols-outlined">person</span>'
+      : akun.foto ? `<img src="${lnAman(akun.foto)}" alt="" referrerpolicy="no-referrer" />`
+      : lnInisial(akun.nama);
+    const label = akun ? lnAman(String(akun.nama || "Akun").split(/\s+/)[0]) : "Masuk";
+    nav.innerHTML = `${tautan}<a class="nav-akun${akun ? " masuk" : ""}" href="akun.html"${akunAktif} title="${akun ? "Masuk sebagai " + lnAman(akun.nama) : "Masuk dengan Google"}">
+      <span class="nav-avatar">${avatar}</span><span class="nav-lbl">${label}</span></a>`;
   });
   document.querySelectorAll('[data-situs="nama"]').forEach((el) => { el.textContent = SITUS.nama; });
   document.querySelectorAll('[data-situs="sub"]').forEach((el) => { el.textContent = SITUS.sub; });
