@@ -579,3 +579,144 @@ html.ln-terkunci body > :not(#ln-gerbang) { visibility: hidden; }
 .ln-gerbang-muat { font-size: 13px; color: #8b97a8; }
 .ln-gerbang-kartu small { display: block; margin-top: 22px; font-size: 11.5px; line-height: 1.6; color: #6b7686; }
 .ln-gerbang-kartu small a { color: #5DEBD7; }
+
+/* =====================================================================
+   REVISI 18 DES: legenda disembunyikan, GPS, peringatan dini, penerbangan.
+   ===================================================================== */
+/* Bilah legenda mm 1 sampai 60 dihapus dari tampilan atas permintaan pemilik.
+   Elemennya tetap ada sebab app.js menulisnya, cuma tidak ditampilkan. */
+.legend-col > .legend-panel, #legend-alas { display: none !important; }
+
+/* Tombol GPS di samping kotak cari. */
+.lnp-gps {
+  flex: 0 0 auto; width: 42px; border: 0; border-radius: 999px; cursor: pointer;
+  background: rgba(255,255,255,.08); color: #e8edf3; display: grid; place-items: center;
+}
+.lnp-gps:hover { background: rgba(255,255,255,.14); }
+.lnp-gps.aktif { background: #2563eb; color: #fff; }
+.lnp-gps.muat .material-symbols-outlined { animation: ln-putar 1s linear infinite; }
+@keyframes ln-putar { to { transform: rotate(360deg); } }
+.lnp-dekat { font-size: 12px; color: #93c5fd; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.lnp-dekat .material-symbols-outlined { font-size: 15px; }
+.lnp-jam.kini { box-shadow: inset 0 0 0 1px #5DEBD7; }
+
+/* Tingkat peringatan: Waspada kuning, Siaga oranye, Awas merah. */
+.lnw-chip { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.lnw-chip--1 { background: #facc15; color: #3b2f00; }
+.lnw-chip--2 { background: #f97316; color: #fff; }
+.lnw-chip--3 { background: #dc2626; color: #fff; }
+.lnw-aman { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(34,197,94,.1); color: #bbf7d0; font-size: 12.5px; }
+.lnw-aman .material-symbols-outlined { color: #4ade80; }
+.lnw-banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid; }
+.lnw-banner--1 { background: rgba(250,204,21,.1); border-color: rgba(250,204,21,.45); }
+.lnw-banner--2 { background: rgba(249,115,22,.12); border-color: rgba(249,115,22,.55); }
+.lnw-banner--3 { background: rgba(220,38,38,.16); border-color: rgba(239,68,68,.7); }
+.lnw-banner-kepala { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .03em; margin-bottom: 4px; }
+.lnw-banner-kepala .material-symbols-outlined { font-size: 18px; color: #fbbf24; }
+.lnw-item summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 6px; padding: 5px 0; font-size: 12.5px; }
+.lnw-item summary::-webkit-details-marker { display: none; }
+.lnw-item summary .material-symbols-outlined { font-size: 17px; }
+.lnw-item summary small { grid-column: 3; color: #b6c2d1; font-size: 11px; }
+.lnw-item p { margin: 2px 0 6px; font-size: 12px; line-height: 1.55; color: #d6dde6; }
+
+/* Kondisi penerbangan di panel. */
+.lnt-chip { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.t-vfr { background: #16a34a; color: #fff; }
+.t-mvfr { background: #2563eb; color: #fff; }
+.t-ifr { background: #dc2626; color: #fff; }
+.t-lifr { background: #c026d3; color: #fff; }
+.lnt-kata { margin: 4px 0 8px; font-size: 12.5px; color: #d6dde6; }
+.lnt-kisi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.lnt-kisi div { background: rgba(255,255,255,.05); border-radius: 10px; padding: 8px; }
+.lnt-kisi small { display: block; font-size: 10.5px; color: #8b97a8; }
+.lnt-kisi b { display: block; font-size: 14px; font-weight: 600; margin: 2px 0; }
+.lnt-strip { display: flex; gap: 2px; margin: 10px 0 6px; }
+.lnt-strip span { flex: 1; text-align: center; border-radius: 4px; padding: 3px 0 2px; }
+.lnt-strip i { display: block; font-style: normal; font-size: 8.5px; font-weight: 700; }
+.lnt-strip small { display: block; font-size: 9px; opacity: .85; }
+.lnp-terbang p { font-size: 11.5px; margin: 4px 0; }
+
+/* Lonceng dan panel peringatan dini, kanan atas. */
+.lnw-tombol {
+  pointer-events: auto; position: relative; display: flex; align-items: center; gap: 8px;
+  border: 0; border-radius: 999px; padding: 6px 14px 6px 8px; cursor: pointer;
+  background: rgba(14,18,26,.85); color: #fff; font: 500 13px "Geologica", sans-serif;
+  box-shadow: 0 2px 10px rgba(0,0,0,.35);
+}
+.lnw-tombol .material-symbols-outlined { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #334155; font-size: 19px; }
+.lnw-tombol.bahaya .material-symbols-outlined { background: #dc2626; animation: ln-goyang 2.4s ease-in-out infinite; }
+.lnw-tombol.buka { background: #5DEBD7; color: #06221e; }
+.lnw-hitung { position: absolute; left: 26px; top: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #facc15; color: #111; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+@keyframes ln-goyang { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(-14deg); } 93% { transform: rotate(14deg); } 96% { transform: rotate(-8deg); } }
+.lnw-panel {
+  position: absolute; z-index: 47; right: 20px; top: 212px; width: 360px; max-height: calc(100% - 340px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: rgba(14,18,26,.94); color: #e8edf3; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.4); pointer-events: auto; font-family: "Geologica", sans-serif;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.lnw-panel[hidden] { display: none; }
+.lnw-panel header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.lnw-panel header b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.lnw-panel header small { color: #8b97a8; font-size: 11px; }
+.lnw-tutup { margin-left: auto; border: 0; background: none; color: #cbd5e1; cursor: pointer; }
+.lnw-saring { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }
+.lnw-saring button { border: 1px solid rgba(255,255,255,.14); background: transparent; color: #e8edf3; border-radius: 999px; padding: 4px 10px; font: 500 11.5px "Geologica", sans-serif; cursor: pointer; opacity: .75; }
+.lnw-saring button.aktif { opacity: 1; box-shadow: 0 0 0 2px #fff; }
+.lnw-saring button.lnw-chip--1, .lnw-saring button.lnw-chip--2, .lnw-saring button.lnw-chip--3 { border-color: transparent; }
+.lnw-alarm { display: flex; gap: 10px; margin: 10px 14px 4px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.05); cursor: pointer; font-size: 12.5px; }
+.lnw-alarm input { accent-color: #5DEBD7; width: 18px; height: 18px; margin-top: 2px; }
+.lnw-alarm span { display: flex; flex-direction: column; gap: 2px; }
+.lnw-alarm small { color: #8b97a8; font-size: 11px; line-height: 1.45; }
+.lnw-alarm .material-symbols-outlined { font-size: 16px; vertical-align: -3px; color: #5DEBD7; }
+.lnw-daftar { list-style: none; margin: 6px 0 0; padding: 0 8px; overflow-y: auto; flex: 1; scrollbar-width: thin; }
+.lnw-daftar button { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 0; background: none; color: inherit; cursor: pointer; padding: 8px 6px; border-radius: 10px; font-family: inherit; }
+.lnw-daftar button:hover { background: rgba(255,255,255,.06); }
+.lnw-isi b { display: block; font-size: 13px; font-weight: 500; }
+.lnw-isi small { color: #b6c2d1; font-size: 11px; line-height: 1.6; }
+.lnw-isi .material-symbols-outlined { font-size: 13px; vertical-align: -2px; margin-right: 3px; }
+.lnw-catatan { margin: 0; padding: 10px 14px 12px; font-size: 10.5px; color: #6b7686; border-top: 1px solid rgba(255,255,255,.06); }
+
+/* Penanda berdenyut di peta. */
+.lnw-denyut i { position: absolute; inset: 3px; border-radius: 50%; border: 2px solid #fff; }
+.lnw-denyut::before { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: ln-denyut 1.8s ease-out infinite; }
+.lnw-denyut--2 i { background: #f97316; } .lnw-denyut--2::before { background: rgba(249,115,22,.6); }
+.lnw-denyut--3 i { background: #dc2626; } .lnw-denyut--3::before { background: rgba(220,38,38,.6); }
+@keyframes ln-denyut { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+
+/* Kotak alarm yang muncul saat ada bahaya di lokasimu. */
+.lnw-alarm-kotak {
+  position: absolute; z-index: 60; left: 50%; top: 18px; transform: translateX(-50%); width: min(520px, calc(100% - 24px));
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; pointer-events: auto;
+  background: #1c0d0d; color: #fff; box-shadow: 0 18px 50px rgba(0,0,0,.5); font-family: "Geologica", sans-serif;
+  animation: ln-masuk .35s ease-out;
+}
+.lnw-alarm-kotak > .material-symbols-outlined { font-size: 28px; color: #f87171; }
+.lnw-alarm-kotak b { font-size: 14px; }
+.lnw-alarm-kotak p { margin: 4px 0 0; font-size: 12.5px; color: #fecaca; line-height: 1.5; }
+.lnw-alarm-kotak button { margin-left: auto; border: 0; background: none; color: #fff; cursor: pointer; }
+@keyframes ln-masuk { from { transform: translate(-50%, -20px); opacity: 0; } }
+
+/* Daftar parameter kanan dipadatkan, sekarang 12 parameter. */
+.lnl { max-height: calc(100vh - 300px); overflow-y: auto; scrollbar-width: none; gap: 4px; padding-right: 2px; }
+.lnl-bulat { width: 32px; height: 32px; }
+.lnl-bulat .material-symbols-outlined { font-size: 18px; }
+.lnl-item { font-size: 13px; }
+.lnl-judul { pointer-events: none; display: flex; align-items: center; gap: 4px; margin: 6px 6px 0 0; font: 600 10.5px "Geologica", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+.lnl-judul .material-symbols-outlined { font-size: 14px; }
+
+@media (max-width: 900px) {
+  .lnw-label { display: none; }
+  .lnw-tombol { padding: 6px; }
+}
+@media (max-width: 640px) {
+  .lnw-panel { left: 8px; right: 8px; width: auto; top: 96px; max-height: 70vh; }
+  .lnl-judul { display: none; }
+  .lnt-kisi { grid-template-columns: repeat(2, 1fr); }
+  .alat .lnw-tombol { position: fixed; right: 8px; bottom: 196px; }
+}
+
+/* Halaman Data: pita kategori terbang 12 jam. */
+.ln-strip-terbang { display: flex; gap: 2px; min-width: 150px; }
+.ln-strip-terbang span { flex: 1; height: 14px; border-radius: 3px; }
+.ln-tabel .lnt-chip { margin-left: 0; }

@@ -54,11 +54,18 @@ GFS = {
     "filter_url": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl",
 }
 
-# Langkah prakiraan yang diambil, dalam jam. 0 sampai 120 tiap 3 jam, 41
-# bingkai, lima hari penuh, supaya panel prakiraan kota bisa menampilkan lima
-# kolom hari seperti windy.com. Dulu range(0, 25, 3), sehari saja.
-# Mengecilkannya aman, panel kota ikut menyesuaikan jumlah harinya sendiri.
-FORECAST_STEPS = list(range(0, 121, 3))
+# Langkah prakiraan yang diambil, dalam jam. PER JAM untuk 48 jam pertama,
+# supaya panel kota dan slider mengikuti jam nyata, lalu tiap 3 jam sampai
+# hari kelima. GFS memang menerbitkan berkas per jam sampai f120.
+# 73 langkah. Per jam penuh sampai 120 jam (121 langkah) sengaja tidak dipakai,
+# keluarannya hampir 1 GB, batas ukuran situs GitHub Pages.
+# Dulu range(0, 121, 3).
+FORECAST_STEPS = list(range(0, 49)) + list(range(51, 121, 3))
+
+# Jeda minimum antar permintaan ke NOMADS, detik. NOMADS memblokir alamat yang
+# meminta lebih dari sekitar 120 kali semenit, dan dengan langkah per jam
+# pipeline ini membuat ratusan permintaan.
+JEDA_PERMINTAAN = 0.6
 
 # Daftar kota dan kabupaten yang deret prakiraannya disampel ke titik.json.
 # Berkas yang sama dipakai kotak pencarian peta, jadi namanya selalu cocok.
@@ -74,7 +81,18 @@ TITIK_VAR = {
     "cloud_surface": "cloud",
     "pressure_surface": "pres",
     "storm_potential": "cape",
+    "gust_surface": "gust",
+    "visibility_surface": "vis",
+    "ceiling_surface": "ceil",
 }
+
+# Bandara yang ikut disampel untuk informasi penerbangan, kode ICAO dan letak.
+BANDARA_FILE = AKAR / "frontend" / "data" / "bandara.json"
+
+# Kotak kisi untuk lokasi GPS. Seluruh nilai di kotak ini ditulis ke
+# kisi_titik.bin, supaya peta bisa membaca prakiraan di titik mana pun di
+# Indonesia, bukan cuma di 514 kota. Urutan barat, selatan, timur, utara.
+KOTAK_GPS = (94.5, -11.5, 141.5, 6.5)
 
 # ---------------------------------------------------------------------------
 # Daftar parameter yang dimasak pipeline ini.
@@ -155,6 +173,31 @@ LAYERS = {
         "grib_level": "surface",
         "level_label": "surface",
         "units": "J/kg",
+    },
+    # --- Penerbangan ---
+    "gust_surface": {
+        "kind": "scalar",
+        "var": "GUST",                    # hembusan angin permukaan, m/s
+        "grib_level": "surface",
+        "level_label": "surface",
+        "to_unit": 1.943844,              # m/s ke knot, satuan baku penerbangan
+        "units": "knot",
+    },
+    "visibility_surface": {
+        "kind": "scalar",
+        "var": "VIS",                     # jarak pandang, meter
+        "grib_level": "surface",
+        "level_label": "surface",
+        "to_unit": 0.001,                 # meter ke kilometer
+        "units": "km",
+    },
+    "ceiling_surface": {
+        "kind": "scalar",
+        "var": "HGT",                     # tinggi dasar awan terendah yang menutup langit
+        "grib_level": "cloud_ceiling",
+        "level_label": "surface",
+        "to_unit": 3.28084,               # meter ke kaki, satuan baku penerbangan
+        "units": "ft",                    # sel tanpa plafon kosong (NaN), artinya langit terbuka
     },
     "cin_surface": {
         "kind": "scalar",

@@ -77,6 +77,32 @@
       </div>
     </section>
 
+    <section class="ln-bagian" id="waspada" style="margin-top:56px">
+      <span class="ln-label">Peringatan dini</span>
+      <h2 class="ln-judul-bagian">Potensi cuaca berbahaya 48 jam ke depan</h2>
+      <p class="ln-teks-redup">Dihitung otomatis dari prakiraan per jam tiap kota: hujan lebat, banjir, angin kencang, petir,
+        panas ekstrem, jarak pandang buruk. Tingkatnya Waspada, Siaga, Awas. Ini turunan model, bukan peringatan resmi BMKG.</p>
+      <div class="ln-kartu ln-tabel-wadah">
+        <table class="ln-tabel">
+          <thead><tr><th>Tingkat</th><th>Kota / kabupaten</th><th>Bahaya</th><th>Waktu setempat</th></tr></thead>
+          <tbody id="waspada-tabel"><tr><td colspan="4" class="ln-pesan">Memuat…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ln-bagian" id="bandara" style="margin-top:56px">
+      <span class="ln-label">Penerbangan</span>
+      <h2 class="ln-judul-bagian">Kondisi di bandara utama</h2>
+      <p class="ln-teks-redup">Kategori terbang dari jarak pandang dan plafon awan GFS di sel terdekat tiap bandara.
+        VFR baik, MVFR marginal, IFR buruk, LIFR sangat buruk. Bukan METAR atau TAF resmi, jangan dipakai untuk navigasi.</p>
+      <div class="ln-kartu ln-tabel-wadah">
+        <table class="ln-tabel">
+          <thead><tr><th>Bandara</th><th>Kini</th><th class="angka">Jarak pandang</th><th class="angka">Plafon</th><th class="angka">Angin</th><th class="angka">Hembusan</th><th>12 jam ke depan</th></tr></thead>
+          <tbody id="bandara-tabel"><tr><td colspan="7" class="ln-pesan">Memuat…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="ln-bagian" style="margin-top:56px">
       <span class="ln-label">Kamus parameter</span>
       <h2 class="ln-judul-bagian">Arti setiap lapisan</h2>
@@ -208,7 +234,9 @@
     const pendek = (n) => n.replace(/^(Kabupaten|Kota)( Administrasi)? /, "");
     const tautKota = (n) => `<a href="peta.html" data-kota="${n}">${pendek(n)}</a>`;
     lnAmbilTitik().then((titik) => {
-      const semua = titik.places.map((_, i) => lnRingkasTempat(titik, i));
+      const rangkum = titik.places.map((_, i) => lnRingkasTempat(titik, i));
+      const semua = rangkum.filter((r) => !r.icao);
+      const bandara = rangkum.filter((r) => r.icao);
       const jumlahHari = Math.min(...semua.map((r) => r.hari.length));
       let pilih = jumlahHari > 1 ? 1 : 0;   // bawaan: besok, hari penuh pertama
       const gambar = () => {
@@ -244,6 +272,32 @@
         document.querySelectorAll("a[data-kota]").forEach((a) => a.onclick = () => localStorage.setItem("ln-kota", a.dataset.kota));
       };
       gambar();
+
+      // Peringatan dini, semua kota sekaligus.
+      const ada = [];
+      for (const r of semua) for (const e of lnPeringatanDini(r)) ada.push({ r, e });
+      ada.sort((a, b) => b.e.tingkat - a.e.tingkat || a.e.mulaiIso.localeCompare(b.e.mulaiIso));
+      $("waspada-tabel").innerHTML = ada.length ? ada.slice(0, 40).map(({ r, e }) =>
+        `<tr><td><span class="lnw-chip lnw-chip--${e.tingkat}">${LN_TINGKAT[e.tingkat]}</span></td>
+          <td>${tautKota(r.nama)}</td>
+          <td><span class="material-symbols-outlined" style="vertical-align:-6px;font-size:19px">${e.ikon}</span> ${e.judul}</td>
+          <td>${lnRentangJam(e, r.zona)}</td></tr>`).join("") +
+        (ada.length > 40 ? `<tr><td colspan="4" class="ln-pesan">dan ${ada.length - 40} lainnya, lihat lonceng di peta.</td></tr>` : "")
+        : `<tr><td colspan="4" class="ln-pesan">Tidak ada potensi cuaca berbahaya dalam 48 jam ke depan.</td></tr>`;
+
+      // Bandara.
+      $("bandara-tabel").innerHTML = bandara.length ? bandara.map((r) => {
+        const k = lnIndeksKini(r), now = r.langkah[k], t = now.terbang;
+        const strip = r.langkah.slice(k, k + 12).map((l) => l.terbang ? `<span class="${l.terbang.kelas}" title="${lnJam(l.lok)} ${r.zona.nama}: ${l.terbang.kode}"></span>` : "").join("");
+        return `<tr><td>${tautKota(r.nama).replace(/>Bandara /, ">")}<small style="display:block;color:var(--ln-samar)">${r.icao} · ${r.zona.nama}</small></td>
+          <td>${t ? `<span class="lnt-chip ${t.kelas}">${t.kode}</span>` : "—"}</td>
+          <td class="angka">${now.v == null ? "—" : angka(now.v, 1) + " km"}</td>
+          <td class="angka">${lnPlafonKata(now.ceil)}</td>
+          <td class="angka">${angka(now.w, 0)} kt ${lnArah(now.d)}</td>
+          <td class="angka">${now.g == null ? "—" : angka(now.g, 0) + " kt"}</td>
+          <td><div class="ln-strip-terbang">${strip}</div></td></tr>`;
+      }).join("") : `<tr><td colspan="7" class="ln-pesan">Data bandara muncul sesudah workflow Perbarui data dijalankan lagi.</td></tr>`;
+      document.querySelectorAll("a[data-kota]").forEach((a) => a.onclick = () => localStorage.setItem("ln-kota", a.dataset.kota));
     }).catch(() => {
       $("kota-peringkat").innerHTML = `<div class="ln-kartu ln-pesan">Prakiraan kota belum tersedia. Jalankan workflow
         <b>Perbarui data</b> sekali lagi supaya berkas <code>titik.json</code> ikut dibuat.</div>`;

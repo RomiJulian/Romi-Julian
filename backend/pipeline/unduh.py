@@ -8,11 +8,14 @@ megabita, jadi satu langkah prakiraan turun dalam hitungan detik.
 from __future__ import annotations
 
 import datetime as dt
+import time
 from pathlib import Path
 
 import requests
 
-from .config import GFS, REGION, RAW_DIR
+from .config import GFS, JEDA_PERMINTAAN, REGION, RAW_DIR
+
+_terakhir = 0.0   # waktu permintaan terakhir ke NOMADS, untuk penjeda
 
 
 def run_terbaru(sekarang_utc: dt.datetime | None = None) -> dt.datetime:
@@ -66,7 +69,26 @@ def unduh_grib(run: dt.datetime, fstep: int, grib_level: str, nama_var: list[str
     if tujuan is None:
         tujuan = RAW_DIR / f"gfs_{run:%Y%m%d_%H}_f{fstep:03d}_{grib_level}.grib2"
 
-    resp = requests.get(url, timeout=timeout)
+    global _terakhir
+    for coba in range(4):
+        tunggu = JEDA_PERMINTAAN - (time.monotonic() - _terakhir)
+        if tunggu > 0:
+            time.sleep(tunggu)
+        _terakhir = time.monotonic()
+        try:
+            resp = requests.get(url, timeout=timeout)
+        except requests.RequestException:
+            if coba == 3:
+                raise
+            time.sleep(5 * (coba + 1))
+            continue
+        # 429 dan 5xx itu NOMADS sibuk, bukan run yang belum terbit. Diulang.
+        if resp.status_code == 429 or resp.status_code >= 500:
+            if coba == 3:
+                resp.raise_for_status()
+            time.sleep(10 * (coba + 1))
+            continue
+        break
     resp.raise_for_status()
     isi = resp.content
     # Berkas GRIB2 selalu diawali empat huruf GRIB.

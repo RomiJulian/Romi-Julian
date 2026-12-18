@@ -55,7 +55,7 @@ const PARAMETER = {
   rain_accum_surface: {
     nama: "Akumulasi Hujan 24 Jam", ikon: "water_drop", satuan: "mm/hari",
     ringkas: "Total hujan dalam satu hari penuh (UTC).",
-    rinci: "Laju hujan tiap 3 jam dijumlahkan untuk satu tanggal UTC yang lengkap delapan langkah.",
+    rinci: "Laju hujan tiap 3 jam dijumlahkan untuk satu tanggal UTC yang lengkap delapan langkah. Panel kota memakai deret per jam sehingga totalnya bisa sedikit berbeda.",
     statistik: "Total maksimum",
   },
   temp_surface: {
@@ -93,6 +93,24 @@ const PARAMETER = {
     ringkas: "Lapisan penahan yang menghambat udara naik.",
     rinci: "Convective Inhibition, bernilai negatif. Makin negatif makin kuat penahannya. Nilai maksimum mendekati nol, jadi angka di sini kurang bermakna.",
     statistik: "Nilai maksimum",
+  },
+  gust_surface: {
+    nama: "Hembusan Angin", ikon: "wind_power", satuan: "knot",
+    ringkas: "Hembusan angin terkuat sesaat di permukaan, penting untuk lepas landas dan mendarat.",
+    rinci: "GUST dalam m/s dikali 1,94 menjadi knot. Hembusan di atas 25 knot menyulitkan pesawat kecil, di atas 35 knot pesawat penumpang.",
+    statistik: "Hembusan maksimum",
+  },
+  visibility_surface: {
+    nama: "Jarak Pandang", ikon: "visibility", satuan: "km",
+    ringkas: "Seberapa jauh benda masih terlihat di permukaan. Turun karena hujan, kabut, atau asap.",
+    rinci: "VIS dalam meter dibagi 1000. Di bawah 8 km kategori MVFR, di bawah 4,8 km IFR, di bawah 1,6 km LIFR.",
+    statistik: "Jarak pandang terjauh",
+  },
+  ceiling_surface: {
+    nama: "Plafon Awan", ikon: "flight", satuan: "ft",
+    ringkas: "Tinggi dasar awan terendah yang menutup langit, batas terbang visual.",
+    rinci: "HGT pada level cloud ceiling, meter dikali 3,28 menjadi kaki. Di bawah 3000 kaki MVFR, di bawah 1000 kaki IFR, di bawah 500 kaki LIFR. Nilai sangat tinggi berarti langit tidak tertutup.",
+    statistik: "Plafon tertinggi",
   },
 };
 
@@ -296,16 +314,29 @@ const lnArah = (deg) => deg == null ? "" : LN_ARAH[Math.round(deg / 45) % 8];
 
 /* Ringkasan satu tempat: deret per langkah dan rangkuman per hari setempat. */
 function lnRingkasTempat(titik, i) {
-  const [nama, lat, lon] = titik.places[i];
+  const [nama, lat, lon, icao] = titik.places[i];
+  const s = (v) => (titik.series[v] ? titik.series[v][i] : null);
+  return lnRingkasDeret(nama, lat, lon, titik.times, s, icao || "");
+}
+
+/* Ringkasan dari deret apa saja, kota, bandara, atau sel kisi GPS.
+   `ambil(nama)` mengembalikan array per waktu atau null.
+   Langkahnya tidak rata, per jam lalu tiap 3 jam, jadi tiap langkah membawa
+   `dt`, berapa jam yang diwakilinya. Laju hujan dikali dt untuk dijumlah. */
+function lnRingkasDeret(nama, lat, lon, times, ambil, icao = "") {
   const zona = lnZona(lon);
-  const s = (v) => (titik.series[v] ? titik.series[v][i] : titik.times.map(() => null));
+  const kosong = times.map(() => null);
+  const s = (v) => ambil(v) || kosong;
   const T = s("temp"), R = s("rain"), W = s("wind"), D = s("wdir"), H = s("rh"),
-        C = s("cloud"), P = s("pres"), K = s("cape");
-  const langkah = titik.times.map((iso, k) => {
+        C = s("cloud"), P = s("pres"), K = s("cape"), G = s("gust"), V = s("vis"), L = s("ceil");
+  const jamKe = times.map((iso) => new Date(iso).getTime() / 3600000);
+  const langkah = times.map((iso, k) => {
     const lok = lnLokal(iso, zona), jam = lok.getUTCHours();
     const malam = jam < 6 || jam >= 18;
-    return { k, iso, lok, jam, malam, t: T[k], r: R[k], w: W[k], d: D[k], h: H[k], c: C[k], p: P[k], cape: K[k],
-             terasa: lnTerasa(T[k], H[k]), kondisi: lnKondisi(R[k], C[k], K[k], malam) };
+    const dt = k < times.length - 1 ? jamKe[k + 1] - jamKe[k] : (k ? jamKe[k] - jamKe[k - 1] : 1);
+    return { k, iso, lok, jam, malam, dt, t: T[k], r: R[k], w: W[k], d: D[k], h: H[k], c: C[k], p: P[k], cape: K[k],
+             g: G[k], v: V[k], ceil: L[k], terasa: lnTerasa(T[k], H[k]), kondisi: lnKondisi(R[k], C[k], K[k], malam),
+             terbang: lnKategoriTerbang(V[k], L[k]) };
   });
   const hari = [];
   for (const l of langkah) {
@@ -319,10 +350,10 @@ function lnRingkasTempat(titik, i) {
     const t = ada(h.langkah.map((l) => l.t));
     h.min = t.length ? Math.min(...t) : null;
     h.max = t.length ? Math.max(...t) : null;
-    // Laju sesaat tiap 3 jam dikali 3 jam, sama dengan cara pipeline menjumlah akumulasi.
-    h.hujan = ada(h.langkah.map((l) => l.r)).reduce((a, b) => a + b * 3, 0);
+    h.hujan = h.langkah.reduce((a, l) => a + (l.r != null ? l.r * l.dt : 0), 0);
     h.hujanPuncak = Math.max(0, ...ada(h.langkah.map((l) => l.r)));
     h.anginMaks = Math.max(0, ...ada(h.langkah.map((l) => l.w)));
+    h.gustMaks = Math.max(0, ...ada(h.langkah.map((l) => l.g)));
     h.terasaMaks = Math.max(...ada(h.langkah.map((l) => l.terasa)), -99);
     h.capeMaks = Math.max(0, ...ada(h.langkah.map((l) => l.cape)));
     const siang = h.langkah.filter((l) => !l.malam);
@@ -330,9 +361,136 @@ function lnRingkasTempat(titik, i) {
     h.awan = awan.length ? awan.reduce((a, b) => a + b, 0) / awan.length : null;
     h.kategori = lnHujanHari(h.hujan);
     h.kondisi = lnKondisi(h.hujanPuncak, h.awan, h.capeMaks, false);
-    h.lengkap = h.langkah.length >= 7;
+    h.lengkap = h.langkah.reduce((a, l) => a + l.dt, 0) >= 21;
   }
-  return { nama, lat, lon, zona, langkah, hari };
+  return { nama, lat, lon, icao, zona, langkah, hari };
+}
+
+/* Langkah yang paling dekat dengan jam sekarang. */
+function lnIndeksKini(r) {
+  const kini = Date.now();
+  let terbaik = 0;
+  r.langkah.forEach((l, k) => {
+    if (Math.abs(new Date(l.iso) - kini) < Math.abs(new Date(r.langkah[terbaik].iso) - kini)) terbaik = k;
+  });
+  return terbaik;
+}
+
+/* Kategori penerbangan FAA dari jarak pandang (km) dan plafon (kaki).
+   Plafon di atas 30.000 kaki dari GFS berarti langit tidak tertutup. */
+function lnKategoriTerbang(vis, ceil) {
+  if (vis == null && ceil == null) return null;
+  const c = ceil == null || ceil >= 30000 ? Infinity : ceil;
+  const v = vis == null ? Infinity : vis;
+  if (c < 500 || v < 1.6) return { kode: "LIFR", kelas: "t-lifr", kata: "Sangat buruk, hanya instrumen dengan batas rendah" };
+  if (c < 1000 || v < 4.8) return { kode: "IFR", kelas: "t-ifr", kata: "Buruk, wajib terbang instrumen" };
+  if (c <= 3000 || v <= 8) return { kode: "MVFR", kelas: "t-mvfr", kata: "Marginal, terbang visual dengan hati hati" };
+  return { kode: "VFR", kelas: "t-vfr", kata: "Baik untuk terbang visual" };
+}
+const lnPlafonKata = (ceil) => ceil == null || ceil >= 30000 ? "Tidak tertutup" : angka(Math.round(ceil / 100) * 100, 0) + " ft";
+
+/* ===================== PERINGATAN DINI =====================
+   Memindai deret per jam satu tempat dan mengumpulkan kejadian berbahaya.
+   Tingkatnya meniru pola BMKG: 1 Waspada, 2 Siaga, 3 Awas. Ambangnya ambang
+   umum, BUKAN peringatan resmi. Kejadian beruntun dengan jenis sama digabung
+   jadi satu, dengan jam mulai, jam selesai, dan nilai puncaknya. */
+const LN_TINGKAT = ["", "Waspada", "Siaga", "Awas"];
+const LN_SARAN = {
+  hujan: "Hindari bantaran sungai, lereng curam, dan genangan. Bersihkan saluran air dan siapkan rencana mengungsi bila tinggal di daerah rawan banjir atau longsor.",
+  banjir: "Akumulasi hujan sehari tinggi. Waspadai banjir, banjir bandang, dan tanah longsor, terutama di hilir sungai dan lereng.",
+  angin: "Amankan benda yang mudah terbang, jauhi pohon besar, baliho, dan bangunan rapuh. Nelayan dan kapal kecil sebaiknya tidak melaut.",
+  petir: "Hindari tempat terbuka, jangan berteduh di bawah pohon, dan cabut peralatan listrik saat petir.",
+  panas: "Minum air cukup, hindari aktivitas berat di luar pukul 10.00 sampai 16.00, lindungi anak dan lansia.",
+  siklon: "Tekanan rendah dengan angin kencang, tanda bibit atau siklon tropis. Pantau informasi resmi BMKG dan siapkan rencana evakuasi.",
+  pandang: "Kabut tebal, jarak pandang di bawah 200 m, berbahaya untuk berkendara, pelayaran, dan penerbangan. Nyalakan lampu dan kurangi kecepatan.",
+};
+function lnPeringatanDini(r, jamKeDepan = 48) {
+  const kini = Date.now(), batas = kini + jamKeDepan * 3600000;
+  const kejadian = [];
+  const tambah = (jenis, ikon, tingkat, l, nilai, satuan, judul) => {
+    if (!tingkat) return;
+    const akhir = new Date(l.iso).getTime() + l.dt * 3600000;
+    const lalu = kejadian.find((e) => e.jenis === jenis && e.akhirMs >= new Date(l.iso).getTime() - 1);
+    if (lalu) {
+      lalu.akhirMs = Math.max(lalu.akhirMs, akhir);
+      if (tingkat > lalu.tingkat) { lalu.tingkat = tingkat; lalu.judul = judul; }
+      if (nilai > lalu.puncak) { lalu.puncak = nilai; lalu.puncakIso = l.iso; }
+      return;
+    }
+    kejadian.push({ jenis, ikon, tingkat, judul, satuan, mulaiIso: l.iso, mulaiMs: new Date(l.iso).getTime(), akhirMs: akhir,
+                    puncak: nilai, puncakIso: l.iso, saran: LN_SARAN[jenis] });
+  };
+  for (const l of r.langkah) {
+    const t = new Date(l.iso).getTime();
+    if (t + l.dt * 3600000 < kini || t > batas) continue;
+    if (l.r != null) tambah("hujan", "rainy_heavy", l.r >= 50 ? 3 : l.r >= 20 ? 2 : l.r >= 10 ? 1 : 0, l, l.r, "mm/jam",
+      l.r >= 50 ? "Hujan ekstrem" : l.r >= 20 ? "Hujan sangat lebat" : "Hujan lebat");
+    const kuat = Math.max(l.g ?? 0, l.w ?? 0);
+    tambah("angin", "storm", kuat >= 48 ? 3 : kuat >= 34 ? 2 : kuat >= 25 ? 1 : 0, l, kuat, "knot",
+      kuat >= 48 ? "Angin badai" : kuat >= 34 ? "Angin sangat kencang" : "Angin kencang");
+    if (l.cape != null && l.r != null)
+      tambah("petir", "thunderstorm", l.cape >= 3000 && l.r >= 10 ? 2 : l.cape >= 2000 && l.r >= 5 ? 1 : 0, l, l.cape, "J/kg",
+        "Badai petir");
+    if (l.terasa != null) tambah("panas", "heat", l.terasa >= 54 ? 3 : l.terasa >= 46 ? 2 : l.terasa >= 41 ? 1 : 0, l, l.terasa, "°C",
+      "Panas ekstrem");
+    if (l.p != null && l.w != null && l.p <= 1000 && l.w >= 34) tambah("siklon", "cyclone", 3, l, l.w, "knot", "Potensi siklon tropis");
+    if (l.v != null) tambah("pandang", "foggy", l.v < 0.2 ? 1 : 0, l, -l.v, "km", "Jarak pandang sangat pendek");
+  }
+  for (const h of r.hari) {
+    const ms = h.langkah.map((l) => new Date(l.iso).getTime());
+    if (Math.max(...ms) < kini || Math.min(...ms) > batas) continue;
+    const tk = h.hujan >= 150 ? 3 : h.hujan >= 100 ? 2 : h.hujan >= 50 ? 1 : 0;
+    if (tk) kejadian.push({ jenis: "banjir", ikon: "flood", tingkat: tk, judul: tk >= 2 ? "Potensi banjir dan longsor" : "Hujan lebat seharian",
+      satuan: "mm/hari", mulaiIso: h.langkah[0].iso, mulaiMs: ms[0], akhirMs: ms[ms.length - 1] + 3600000,
+      puncak: h.hujan, puncakIso: h.langkah[0].iso, saran: LN_SARAN.banjir });
+  }
+  for (const e of kejadian) if (e.jenis === "pandang") e.puncak = -e.puncak;
+  return kejadian.sort((a, b) => b.tingkat - a.tingkat || a.mulaiMs - b.mulaiMs);
+}
+function lnRentangJam(e, zona) {
+  const a = lnLokal(new Date(e.mulaiMs).toISOString(), zona), b = lnLokal(new Date(e.akhirMs).toISOString(), zona);
+  const hari = (d) => LN_HARI[d.getUTCDay()] + " " + d.getUTCDate();
+  const sama = a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
+  return `${hari(a)} ${lnJam(a)}–${sama ? "" : hari(b) + " "}${lnJam(b)} ${zona.nama}`;
+}
+
+/* ===================== KISI GPS =====================
+   kisi_titik.bin menyimpan deret prakiraan SETIAP sel 0,25 derajat di kotak
+   Indonesia. Satu sel diminta lewat HTTP Range, sekitar 2 KB, bukan seluruh
+   berkas belasan megabita. Kalau server tidak melayani Range, permintaan
+   dibatalkan dan pemanggil mundur ke kota terdekat. */
+let _lnKisiMeta = null;
+async function lnAmbilKisiMeta() {
+  if (!_lnKisiMeta) _lnKisiMeta = fetch(LN_DATA + "kisi_titik.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("kisi_titik.json HTTP " + r.status); return r.json(); })
+    .catch((e) => { _lnKisiMeta = null; throw e; });
+  return _lnKisiMeta;
+}
+async function lnAmbilSel(lat, lon) {
+  const m = await lnAmbilKisiMeta();
+  const c = Math.round((lon - m.west) / m.dx), r = Math.round((m.north - lat) / m.dy);
+  if (c < 0 || c >= m.nx || r < 0 || r >= m.ny) throw new Error("di luar kotak Indonesia");
+  const nv = m.vars.length, nt = m.times.length, panjang = nv * nt * 2;
+  const awal = (r * m.nx + c) * panjang;
+  const henti = new AbortController();
+  const res = await fetch(LN_DATA + "kisi_titik.bin", { headers: { Range: `bytes=${awal}-${awal + panjang - 1}` }, signal: henti.signal });
+  if (res.status !== 206) { henti.abort(); throw new Error("server tidak melayani Range (HTTP " + res.status + ")"); }
+  const buf = await res.arrayBuffer();
+  const dv = new DataView(buf);
+  const seri = {};
+  m.vars.forEach((v, j) => {
+    seri[v] = Array.from({ length: nt }, (_, t) => {
+      const x = dv.getInt16((j * nt + t) * 2, true);
+      return x === m.missing ? null : x / m.scale[v];
+    });
+  });
+  return { seri, times: m.times, latSel: m.north - r * m.dy, lonSel: m.west + c * m.dx };
+}
+/* Jarak dua titik di permukaan bumi, kilometer. */
+function lnJarakKm(a1, o1, a2, o2) {
+  const R = 6371, rad = Math.PI / 180;
+  const x = Math.sin((a2 - a1) * rad / 2) ** 2 + Math.cos(a1 * rad) * Math.cos(a2 * rad) * Math.sin((o2 - o1) * rad / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
 }
 
 /* Kalimat ringkasan satu hari, ditulis untuk pembaca awam. */

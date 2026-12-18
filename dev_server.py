@@ -24,6 +24,37 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *a):
         pass
 
+    def send_head(self):
+        """Layani HTTP Range seperti GitHub Pages.
+
+        Peta membaca satu sel kisi_titik.bin lewat Range untuk lokasi GPS.
+        Tanpa ini server bawaan Python selalu mengirim berkas utuh dan peta
+        mundur ke kota terdekat.
+        """
+        rng = self.headers.get("Range", "")
+        path = self.translate_path(self.path)
+        if not rng.startswith("bytes=") or not os.path.isfile(path):
+            return super().send_head()
+        awal, _, akhir = rng[6:].partition("-")
+        ukuran = os.path.getsize(path)
+        awal = int(awal or 0)
+        akhir = min(int(akhir) if akhir else ukuran - 1, ukuran - 1)
+        if awal > akhir:
+            self.send_error(416)
+            return None
+        f = open(path, "rb")
+        f.seek(awal)
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Range", f"bytes {awal}-{akhir}/{ukuran}")
+        self.send_header("Content-Length", str(akhir - awal + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.end_headers()
+        import io
+        isi = f.read(akhir - awal + 1)
+        f.close()
+        return io.BytesIO(isi)
+
 
 if __name__ == "__main__":
     print(f"Buka http://127.0.0.1:{PORT}")

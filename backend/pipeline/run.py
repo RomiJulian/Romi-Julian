@@ -15,7 +15,8 @@ import json
 
 import numpy as np
 
-from .config import FORECAST_STEPS, LAYERS, OUTPUT_DIR, RAW_DIR, TEMPAT_FILE, TITIK_VAR
+from .config import (BANDARA_FILE, FORECAST_STEPS, KOTAK_GPS, LAYERS, OUTPUT_DIR, RAW_DIR,
+                     TEMPAT_FILE, TITIK_VAR)
 from .render import baca_skalar, olah_angin, olah_skalar, tulis_bingkai_skalar
 from .unduh import run_terbaru, unduh_grib
 
@@ -49,10 +50,12 @@ def olah_lapisan_biasa(kunci: str, run: dt.datetime, langkah: list[int],
         try:
             grib = unduh_grib(run, fstep, lapisan["grib_level"], nama_variabel(lapisan))
             if lapisan["kind"] == "vector":
-                ket = olah_angin(grib, kunci, run, fstep, tempat=tempat)
+                ket = olah_angin(grib, kunci, run, fstep, tempat=tempat,
+                                 kotak=KOTAK_GPS if tempat else None)
                 angka = f"maksimum {ket['speed_knots_max']} knot"
             else:
-                ket = olah_skalar(grib, kunci, run, fstep, tempat=tempat, nama_titik=nama_titik)
+                ket = olah_skalar(grib, kunci, run, fstep, tempat=tempat, nama_titik=nama_titik,
+                                  kotak=KOTAK_GPS if tempat else None)
                 angka = f"maksimum {ket['value_max']} {ket['units']}"
             grib.unlink(missing_ok=True)
         except Exception as e:
@@ -177,8 +180,14 @@ def tulis_titik(run: dt.datetime, tempat: list[dict], per_lapisan: dict[str, lis
     times = [(run + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:00:00Z") for h in FORECAST_STEPS]
     pos = {t: i for i, t in enumerate(times)}
     series: dict[str, list[list]] = {}
+    kisi: dict[str, dict[int, np.ndarray]] = {}
+    kisi_meta = None
     for kunci, bingkai in per_lapisan.items():
         for m in bingkai:
+            for nama, (arr, meta) in (m.pop("_kisi", None) or {}).items():
+                if m["valid_time"] in pos:
+                    kisi.setdefault(nama, {})[pos[m["valid_time"]]] = arr
+                    kisi_meta = meta
             isi = m.pop("_titik", None)
             if not isi or m["valid_time"] not in pos:
                 continue
@@ -192,13 +201,48 @@ def tulis_titik(run: dt.datetime, tempat: list[dict], per_lapisan: dict[str, lis
         "run_time": run.strftime("%Y-%m-%dT%H:00:00Z"),
         "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "units": {"temp": "\u00b0C", "rain": "mm/jam", "wind": "knot", "wdir": "derajat",
-                  "rh": "%", "cloud": "%", "pres": "hPa", "cape": "J/kg"},
+                  "rh": "%", "cloud": "%", "pres": "hPa", "cape": "J/kg",
+                  "gust": "knot", "vis": "km", "ceil": "ft"},
         "times": times,
-        "places": [[t["n"], t["lat"], t["lon"]] for t in tempat],
+        # Elemen keempat kode ICAO untuk bandara, kosong untuk kota.
+        "places": [[t["n"], t["lat"], t["lon"], t.get("icao", "")] for t in tempat],
         "series": series,
     }
     (OUTPUT_DIR / "titik.json").write_text(json.dumps(keluaran, separators=(",", ":"), ensure_ascii=False))
+    if kisi_meta:
+        tulis_kisi_gps(times, kisi, kisi_meta)
     return len(series)
+
+
+# Skala int16 tiap deret di kisi_titik.bin. Nilai disimpan sebagai
+# round(nilai * skala), dan -32768 berarti kosong.
+SKALA_KISI = {"temp": 10, "rain": 10, "wind": 10, "wdir": 1, "rh": 10, "cloud": 10,
+              "pres": 10, "cape": 1, "gust": 10, "vis": 100, "ceil": 0.1}
+
+
+def tulis_kisi_gps(times: list[str], kisi: dict[str, dict[int, np.ndarray]], meta: dict) -> None:
+    """Tulis kisi_titik.bin dan kisi_titik.json untuk lokasi GPS.
+
+    Susunannya [baris][kolom][deret][waktu] int16 little endian, jadi seluruh
+    deret satu sel kisi duduk bersebelahan dan peta cukup meminta satu
+    potongan kecil lewat HTTP Range, bukan seluruh berkas.
+    Sel (r, c) mulai di bita (r * nx + c) * len(vars) * len(times) * 2.
+    """
+    nama = [v for v in SKALA_KISI if v in kisi]
+    ny, nx, nt = meta["ny"], meta["nx"], len(times)
+    isi = np.full((ny, nx, len(nama), nt), -32768, dtype="<i2")
+    for j, v in enumerate(nama):
+        for t, arr in kisi[v].items():
+            x = arr * SKALA_KISI[v]
+            ok = np.isfinite(x)
+            isi[:, :, j, t][ok] = np.clip(np.round(x[ok]), -32767, 32767).astype("<i2")
+    (OUTPUT_DIR / "kisi_titik.bin").write_bytes(isi.tobytes())
+    (OUTPUT_DIR / "kisi_titik.json").write_text(json.dumps({
+        "west": round(meta["west"], 4), "north": round(meta["north"], 4),
+        "dx": round(meta["dx"], 4), "dy": round(meta["dy"], 4), "nx": nx, "ny": ny,
+        "vars": nama, "scale": {v: SKALA_KISI[v] for v in nama}, "missing": -32768,
+        "times": times, "order": "row, col, var, time; int16 little endian",
+    }, separators=(",", ":")))
 
 
 def main() -> None:
@@ -210,6 +254,9 @@ def main() -> None:
     print(f"Keluaran  : {OUTPUT_DIR}")
 
     tempat = json.loads(TEMPAT_FILE.read_text())
+    # Bandara ditambahkan di belakang kota, dengan kode ICAO-nya.
+    tempat += [{"n": b["nama"], "lat": b["lat"], "lon": b["lon"], "icao": b["icao"]}
+               for b in json.loads(BANDARA_FILE.read_text())]
     per_lapisan: dict[str, list[dict]] = {}
     for kunci in LAYERS:
         print(f"\nLapisan {kunci}")

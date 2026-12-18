@@ -1,8 +1,10 @@
 /* Panel prakiraan kota di halaman peta, pola windy.com.
 
-   Kiri atas: kotak cari, suhu sekarang besar, lima kolom hari, kalimat
-   ringkasan yang bisa dibaca orang awam, dan tabel per 3 jam.
-   Kanan: daftar parameter berlabel dengan ikon bulat.
+   Kiri atas: kotak cari, tombol lokasi GPS, suhu sekarang besar, peringatan
+   dini, lima kolom hari, kalimat ringkasan, tabel per jam, dan kondisi
+   penerbangan.
+   Kanan: lonceng peringatan dini seluruh Indonesia dan daftar parameter
+   berlabel dengan ikon bulat.
 
    Berkas ini TIDAK menggantikan apa pun di app.js. Tombol parameter kanan
    cuma meneruskan klik ke tombol .layer-btn asli, dan pindah waktu memakai
@@ -15,6 +17,9 @@
 const LN_KOTA_KUNCI = "ln-kota";
 const LN_KOTA_BAWAAN = "Kota Bandar Lampung";
 let lnTitik = null, lnTempatAktif = null, lnHariAktif = 0;
+/* Sumber panel: kota/bandara dari titik.json, atau titik GPS dari kisi. */
+let lnGps = null;            // { lat, lon, akurasi, r, dekat: {nama, km} }
+let lnPenandaGps = null, lnLingkarGps = null;
 
 function lnEl(tag, kelas, html) {
   const e = document.createElement(tag);
@@ -46,6 +51,13 @@ function lnBangunPanel() {
   if (sw) p.querySelector(".lnp-cari").appendChild(sw);
   const inp = document.getElementById("search-input");
   if (inp) inp.placeholder = "Cari kota atau kabupaten, mis. Bandar Lampung";
+  // Tombol lokasi saya, GPS perangkat.
+  const gps = lnEl("button", "lnp-gps", lnIkon("my_location"));
+  gps.type = "button";
+  gps.id = "lnp-gps";
+  gps.title = "Lokasi saya (GPS)";
+  gps.addEventListener("click", () => lnCariLokasi(true));
+  p.querySelector(".lnp-cari").appendChild(gps);
   // Tombol lipat untuk layar kecil.
   const lipat = lnEl("button", "lnp-lipat", lnIkon("expand_less"));
   lipat.type = "button";
@@ -69,15 +81,24 @@ const LN_WARNA_LAPISAN = {
   pressure_surface: "linear-gradient(135deg,#a855f7,#38bdf8,#f472b6)",
   storm_potential: "linear-gradient(135deg,#16a34a,#facc15,#dc2626,#7e22ce)",
   cin_surface: "linear-gradient(135deg,#1e293b,#64748b,#e2e8f0)",
+  gust_surface: "linear-gradient(135deg,#16a34a,#f59e0b,#dc2626)",
+  visibility_surface: "linear-gradient(135deg,#c026d3,#ef4444,#38bdf8)",
+  ceiling_surface: "linear-gradient(135deg,#0ea5e9,#6366f1,#c026d3)",
 };
+const LN_LAPISAN_TERBANG = new Set(["gust_surface", "visibility_surface", "ceiling_surface"]);
 function lnBangunLapisan() {
   const alat = document.querySelector(".alat");
   if (!alat || document.getElementById("lnl")) return;
   const daftar = lnEl("div", "lnl");
   daftar.id = "lnl";
   daftar.setAttribute("role", "list");
+  let judulTerbang = false;
   for (const btn of document.querySelectorAll(".layers .layer-btn[data-layer]")) {
     const kunci = btn.dataset.layer, info = PARAMETER[kunci] || {};
+    if (LN_LAPISAN_TERBANG.has(kunci) && !judulTerbang) {
+      daftar.appendChild(lnEl("div", "lnl-judul", lnIkon("flight") + " Penerbangan"));
+      judulTerbang = true;
+    }
     const b = lnEl("button", "lnl-item",
       `<span class="lnl-nama">${info.nama || btn.dataset.tip}</span>
        <span class="lnl-bulat" style="background:${LN_WARNA_LAPISAN[kunci] || "#334155"}">${lnIkon(info.ikon || "layers")}</span>`);
@@ -90,7 +111,7 @@ function lnBangunLapisan() {
   alat.appendChild(daftar);
   // Ikut keadaan tombol asli: menyala, redup, atau disembunyikan app.js.
   const sinkron = () => {
-    for (const b of daftar.children) {
+    for (const b of daftar.querySelectorAll(".lnl-item")) {
       const asli = document.querySelector(`.layers .layer-btn[data-layer="${b.dataset.lapisan}"]`);
       if (!asli) continue;
       b.classList.toggle("aktif", asli.classList.contains("active"));
@@ -102,15 +123,6 @@ function lnBangunLapisan() {
 }
 
 /* ---------- isi panel ---------- */
-function lnIndeksSekarang(r) {
-  const kini = Date.now();
-  let terbaik = 0;
-  r.langkah.forEach((l, k) => {
-    if (Math.abs(new Date(l.iso) - kini) < Math.abs(new Date(r.langkah[terbaik].iso) - kini)) terbaik = k;
-  });
-  return terbaik;
-}
-
 function lnLompatKe(iso) {
   /* Geser slider peta ke waktu ini. Lapisan akumulasi harian punya bingkai
      per tanggal, jadi dicari yang terdekat, bukan yang persis sama. */
@@ -125,17 +137,70 @@ function lnLompatKe(iso) {
   if (typeof updateHash === "function") updateHash();
 }
 
+/* Ringkasan sumber yang sedang tampil, titik GPS atau kota terpilih. */
+function lnRingkasAktif() {
+  if (lnGps && lnGps.r) return lnGps.r;
+  if (!lnTitik || lnTempatAktif == null) return null;
+  return lnRingkasTempat(lnTitik, lnTempatAktif);
+}
+
+function lnHtmlPeringatan(daftar, zona) {
+  if (!daftar.length) return `<div class="lnw-aman">${lnIkon("verified_user")}
+    <span><b>Tidak ada peringatan dini</b> untuk 48 jam ke depan di titik ini.</span></div>`;
+  return `<div class="lnw-banner lnw-banner--${daftar[0].tingkat}">
+    <div class="lnw-banner-kepala">${lnIkon("notifications_active")} Peringatan dini · 48 jam ke depan</div>
+    ${daftar.slice(0, 4).map((e) => `
+      <details class="lnw-item">
+        <summary><span class="lnw-chip lnw-chip--${e.tingkat}">${LN_TINGKAT[e.tingkat]}</span>
+          ${lnIkon(e.ikon)}<b>${e.judul}</b><small>${lnRentangJam(e, zona)}</small></summary>
+        <p>Puncak sekitar ${lnJam(lnLokal(e.puncakIso, zona))} ${zona.nama}, ${angka(e.puncak, e.satuan === "km" ? 1 : 0)} ${e.satuan}. ${e.saran}</p>
+      </details>`).join("")}
+    ${daftar.length > 4 ? `<small class="lnp-redup">dan ${daftar.length - 4} lainnya</small>` : ""}
+  </div>`;
+}
+
+function lnHtmlTerbang(r, now) {
+  const k = lnIndeksKini(r);
+  const depan = r.langkah.slice(k, k + 12);
+  const kat = now.terbang;
+  if (!kat) return "";
+  let bandara = "";
+  if (lnTitik) {
+    let dekat = null;
+    for (const p of lnTitik.places) {
+      if (!p[3]) continue;
+      const km = lnJarakKm(r.lat, r.lon, p[1], p[2]);
+      if (!dekat || km < dekat.km) dekat = { nama: p[0], icao: p[3], km };
+    }
+    if (dekat && dekat.km < 60) bandara = `<p class="lnp-redup">Bandara terdekat: ${dekat.nama.replace(/^Bandara /, "")} (${dekat.icao}), ${angka(dekat.km, 0)} km.</p>`;
+  }
+  return `<details class="lnp-detail lnp-terbang" ${localStorage.getItem("ln-terbang") === "1" ? "open" : ""}>
+    <summary>${lnIkon("flight")} Kondisi penerbangan <span class="lnt-chip ${kat.kelas}">${kat.kode}</span></summary>
+    <p class="lnt-kata">${kat.kata}.</p>
+    <div class="lnt-kisi">
+      <div><small>Jarak pandang</small><b>${now.v == null ? "—" : angka(now.v, 1) + " km"}</b></div>
+      <div><small>Plafon awan</small><b>${lnPlafonKata(now.ceil)}</b></div>
+      <div><small>Angin</small><b>${angka(now.w, 0)} kt</b><small>dari ${lnArah(now.d)}</small></div>
+      <div><small>Hembusan</small><b>${now.g == null ? "—" : angka(now.g, 0) + " kt"}</b></div>
+    </div>
+    <div class="lnt-strip" title="Kategori penerbangan per jam">${depan.map((l) => l.terbang ? `<span class="${l.terbang.kelas}" title="${lnJam(l.lok)} ${r.zona.nama}: ${l.terbang.kode}"><i>${l.terbang.kode}</i><small>${lnJam(l.lok).slice(0, 2)}</small></span>` : "").join("")}</div>
+    ${bandara}
+    <p class="lnp-redup">VFR baik · MVFR marginal · IFR buruk · LIFR sangat buruk. Turunan dari jarak pandang dan plafon GFS, bukan METAR atau TAF resmi.</p>
+  </details>`;
+}
+
 function lnGambar() {
   const isi = document.getElementById("lnp-isi");
-  if (!isi || !lnTitik || lnTempatAktif == null) return;
-  const r = lnRingkasTempat(lnTitik, lnTempatAktif);
+  const r = lnRingkasAktif();
+  if (!isi || !r) return;
   const z = r.zona.nama;
-  const now = r.langkah[lnIndeksSekarang(r)];
-  const hariIni = r.hari[0];
+  const now = r.langkah[lnIndeksKini(r)];
   if (lnHariAktif >= r.hari.length) lnHariAktif = 0;
   const hariPilih = r.hari[lnHariAktif];
-  const nm = r.nama.replace(/^(Kabupaten|Kota) /, "");
-  const jenis = r.nama.startsWith("Kota") ? "Kota" : "Kabupaten";
+  const gps = !!(lnGps && lnGps.r);
+  const nm = gps ? "Lokasi saya" : r.nama.replace(/^(Kabupaten|Kota|Bandara) /, "");
+  const jenis = gps ? `GPS ± ${angka(lnGps.akurasi, 0)} m` : r.icao ? "Bandara " + r.icao : r.nama.startsWith("Kota") ? "Kota" : "Kabupaten";
+  const sub = gps && lnGps.dekat ? `<div class="lnp-dekat">${lnIkon("near_me")} ${angka(lnGps.dekat.km, 1)} km dari ${lnGps.dekat.nama.replace(/^(Kabupaten|Kota) /, "")}</div>` : "";
 
   const kolomHari = r.hari.map((h, k) => `
     <button type="button" class="lnp-hari${k === lnHariAktif ? " aktif" : ""}${h.lengkap ? "" : " sebagian"}" data-hari="${k}"
@@ -147,36 +212,45 @@ function lnGambar() {
       <span class="lnp-hari-mm">${h.hujan >= 0.5 ? angka(h.hujan, 0) + " mm" : "&nbsp;"}</span>
     </button>`).join("");
 
-  const peringatan = lnPeringatan(hariPilih);
-  const tabel = hariPilih.langkah.map((l) => `
-    <button type="button" class="lnp-jam${l.malam ? " malam" : ""}" data-iso="${l.iso}" title="Tampilkan ${lnJam(l.lok)} ${z} di peta">
-      <span class="lnp-j">${lnJam(l.lok)}</span>
+  const kiniMs = Date.now();
+  const tabel = hariPilih.langkah.map((l) => {
+    const mulai = new Date(l.iso).getTime();
+    const sekarang = kiniMs >= mulai && kiniMs < mulai + l.dt * 3600000;
+    return `
+    <button type="button" class="lnp-jam${l.malam ? " malam" : ""}${sekarang ? " kini" : ""}" data-iso="${l.iso}" title="Tampilkan ${lnJam(l.lok)} ${z} di peta">
+      <span class="lnp-j">${lnJam(l.lok).slice(0, 2)}</span>
       ${lnIkon(l.kondisi.ikon, "lnp-j-ikon " + l.kondisi.kelas)}
       <span class="lnp-j-t">${angka(l.t, 0)}°</span>
       <span class="lnp-j-r${l.r >= 1 ? " basah" : ""}">${l.r == null ? "—" : angka(l.r, 1)}</span>
       <span class="lnp-j-w"><i style="transform:rotate(${(l.d ?? 0) + 180}deg)">${lnIkon("navigation")}</i>${angka(l.w, 0)}</span>
       <span class="lnp-j-h">${angka(l.h, 0)}%</span>
       <span class="lnp-j-c">${angka(l.c, 0)}%</span>
-    </button>`).join("");
+    </button>`;
+  }).join("");
+  const perJam = hariPilih.langkah.every((l) => l.dt <= 1);
 
   isi.innerHTML = `
     <header class="lnp-kepala">
       <div>
-        <div class="lnp-jenis">${jenis} · ${r.lat.toFixed(2)}°, ${r.lon.toFixed(2)}° · ${z}</div>
+        <div class="lnp-jenis">${jenis} · ${r.lat.toFixed(3)}°, ${r.lon.toFixed(3)}° · ${z}</div>
         <h2 class="lnp-nama">${nm}</h2>
+        ${sub}
       </div>
-      <button type="button" class="lnp-simpan" id="lnp-simpan" title="Jadikan kota bawaan">${lnIkon(localStorage.getItem(LN_KOTA_KUNCI) === r.nama ? "bookmark_added" : "bookmark_add")}</button>
+      ${gps ? `<button type="button" class="lnp-simpan" id="lnp-tutup-gps" title="Kembali ke kota">${lnIkon("close")}</button>`
+            : `<button type="button" class="lnp-simpan" id="lnp-simpan" title="Jadikan kota bawaan">${lnIkon(localStorage.getItem(LN_KOTA_KUNCI) === r.nama ? "bookmark_added" : "bookmark_add")}</button>`}
     </header>
 
     <div class="lnp-kini">
       <div class="lnp-kini-suhu">${angka(now.t, 0)}<sup>°C</sup></div>
       <div class="lnp-kini-ket">
         <div class="lnp-kini-kondisi">${lnIkon(now.kondisi.ikon, now.kondisi.kelas)} ${now.kondisi.kata}</div>
-        <div>Terasa <b>${angka(now.terasa, 0)}°</b> · Lembap <b>${angka(now.h, 0)}%</b></div>
+        <div>Terasa <b>${angka(now.terasa, 0)}°</b> · Lembap <b>${angka(now.h, 0)}%</b> · Hujan <b>${angka(now.r, 1)} mm/j</b></div>
         <div>Angin <b>${angka(now.w, 0)} kt</b> dari ${lnArah(now.d)} · ${lnAnginKata(now.w).toLowerCase()}</div>
         <div class="lnp-redup">Prakiraan pukul ${lnJam(now.lok)} ${z}, ${LN_HARI_PANJANG[now.lok.getUTCDay()]} ${now.lok.getUTCDate()} ${LN_BULAN[now.lok.getUTCMonth()]}</div>
       </div>
     </div>
+
+    ${lnHtmlPeringatan(lnPeringatanDini(r), r.zona)}
 
     <div class="lnp-harian" role="tablist">${kolomHari}</div>
 
@@ -184,11 +258,10 @@ function lnGambar() {
       <div class="lnp-ringkas-judul">${lnHariAktif === 0 ? "Hari ini" : LN_HARI_PANJANG[hariPilih.lok.getUTCDay()] + " " + hariPilih.lok.getUTCDate() + " " + LN_BULAN[hariPilih.lok.getUTCMonth()]}
         <span class="lnp-label lnp-label--${hariPilih.kategori.tingkat}">${hariPilih.kategori.kata}</span></div>
       <p>${lnKalimatHari(hariPilih, r.zona)}</p>
-      ${peringatan.length ? `<ul class="lnp-waspada">${peringatan.map((w) => `<li>${lnIkon(w.ikon)}${w.kata}</li>`).join("")}</ul>` : ""}
     </div>
 
     <details class="lnp-detail" ${localStorage.getItem("ln-detail") === "0" ? "" : "open"}>
-      <summary>${lnIkon("schedule")} Per 3 jam, waktu ${z} <span class="lnp-redup">· klik untuk lihat di peta</span></summary>
+      <summary>${lnIkon("schedule")} ${perJam ? "Per jam" : "Per 3 jam"}, waktu ${z} <span class="lnp-redup">· klik untuk lihat di peta</span></summary>
       <div class="lnp-tabel">
         <div class="lnp-jam lnp-jam--kepala" aria-hidden="true">
           <span>Jam</span><span>&nbsp;</span><span>Suhu</span><span>mm/j</span><span>kt</span><span>RH</span><span>Awan</span>
@@ -197,6 +270,8 @@ function lnGambar() {
       </div>
     </details>
 
+    ${lnHtmlTerbang(r, now)}
+
     <details class="lnp-detail lnp-baca">
       <summary>${lnIkon("help")} Cara membaca angka ini</summary>
       <dl>
@@ -204,14 +279,16 @@ function lnGambar() {
         <dd>Gerimis &lt;1 · ringan 1–5 · sedang 5–10 · lebat 10–20 · sangat lebat &gt;20 mm/jam.</dd>
         <dt>Hujan sehari (BMKG)</dt>
         <dd>Ringan 0,5–20 · sedang 20–50 · lebat 50–100 · sangat lebat 100–150 · ekstrem &gt;150 mm. Jumlah tetes biru di kolom hari mengikuti tingkat ini.</dd>
+        <dt>Peringatan dini</dt>
+        <dd>Waspada, Siaga, Awas, dari ambang hujan per jam (10/20/50 mm), hujan sehari (50/100/150 mm), angin atau hembusan (25/34/48 knot), badai petir (CAPE dan hujan), panas (indeks panas 41/46/54 °C), siklon (tekanan ≤1000 hPa dengan angin ≥34 knot), dan jarak pandang (&lt;1 km). Ini ambang umum, bukan peringatan resmi.</dd>
         <dt>Terasa</dt>
         <dd>Indeks panas: suhu udara ditambah efek kelembapan. Di atas 41 °C tubuh mulai sulit mendinginkan diri.</dd>
         <dt>Angin</dt>
         <dd>Dalam knot (1 kt ≈ 1,85 km/jam), arah adalah asal datangnya angin. Panah menunjuk ke mana angin bertiup.</dd>
-        <dt>Petir</dt>
-        <dd>Ikon petir muncul bila hujan ≥5 mm/jam dan CAPE ≥1500 J/kg, tanda udara labil.</dd>
+        <dt>Lokasi GPS</dt>
+        <dd>Angka diambil dari sel kisi 0,25° (±28 km) yang memuat posisimu, jadi mewakili daerah sekitar, bukan titik persis.</dd>
         <dt>Batasnya</dt>
-        <dd>GFS memakai kisi ±28 km, jadi angka ini rata rata satu kotak, bukan titik pengamatan. Hujan lokal yang singkat bisa terlewat, dan suhunya cenderung lebih rendah dari termometer di kota. Untuk peringatan resmi selalu rujuk BMKG.</dd>
+        <dd>GFS adalah model global. Hujan lokal yang singkat bisa terlewat, dan suhunya cenderung lebih rendah dari termometer di kota. Untuk peringatan resmi selalu rujuk BMKG (bmkg.go.id).</dd>
       </dl>
     </details>
 
@@ -229,11 +306,237 @@ function lnGambar() {
     b.classList.add("aktif");
     lnLompatKe(b.dataset.iso);
   }));
+  // Gulir tabel per jam ke jam sekarang.
+  const kini = isi.querySelector(".lnp-jam.kini");
+  if (kini) kini.parentElement.scrollLeft = kini.offsetLeft - 60;
   isi.querySelector(".lnp-detail")?.addEventListener("toggle", (e) => localStorage.setItem("ln-detail", e.target.open ? "1" : "0"));
+  isi.querySelector(".lnp-terbang")?.addEventListener("toggle", (e) => localStorage.setItem("ln-terbang", e.target.open ? "1" : "0"));
   document.getElementById("lnp-simpan")?.addEventListener("click", () => {
     localStorage.setItem(LN_KOTA_KUNCI, r.nama);
     lnGambar();
   });
+  document.getElementById("lnp-tutup-gps")?.addEventListener("click", () => {
+    lnHapusGps();
+    const simpan = localStorage.getItem(LN_KOTA_KUNCI) || LN_KOTA_BAWAAN;
+    lnBukaKota(simpan);
+  });
+}
+
+/* ===================== LOKASI GPS ===================== */
+function lnHapusGps() {
+  lnGps = null;
+  if (lnPenandaGps) { map.removeLayer(lnPenandaGps); lnPenandaGps = null; }
+  if (lnLingkarGps) { map.removeLayer(lnLingkarGps); lnLingkarGps = null; }
+  document.getElementById("lnp-gps")?.classList.remove("aktif");
+}
+
+function lnKotaTerdekat(lat, lon) {
+  let dekat = null;
+  lnTitik.places.forEach((p, k) => {
+    if (p[3]) return;     // bandara dilewati, yang dicari nama daerah
+    const km = lnJarakKm(lat, lon, p[1], p[2]);
+    if (!dekat || km < dekat.km) dekat = { nama: p[0], km, k };
+  });
+  return dekat;
+}
+
+/* minta = true kalau dari tombol, boleh memunculkan izin lokasi browser. */
+function lnCariLokasi(minta) {
+  const tombol = document.getElementById("lnp-gps");
+  if (!("geolocation" in navigator)) { if (minta) toast("Browser ini tidak mendukung GPS"); return; }
+  if (!lnTitik) return;
+  tombol?.classList.add("muat");
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+    localStorage.setItem("ln-gps", "1");
+    localStorage.setItem("ln-gps-terakhir", JSON.stringify({ lat, lon, waktu: Date.now() }));
+    const dekat = lnKotaTerdekat(lat, lon);
+    try {
+      const sel = await lnAmbilSel(lat, lon);
+      lnGps = { lat, lon, akurasi: accuracy, dekat,
+                r: lnRingkasDeret("Lokasi saya", lat, lon, sel.times, (v) => sel.seri[v]) };
+    } catch (e) {
+      // Di luar kotak Indonesia atau server tanpa Range: pakai kota terdekat.
+      lnGps = null;
+      if (dekat) { lnBukaKota(dekat.nama); toast("Memakai data " + dekat.nama + ", titik GPS di luar jangkauan data"); }
+      tombol?.classList.remove("muat");
+      return;
+    }
+    lnHariAktif = 0;
+    if (lnPenandaGps) map.removeLayer(lnPenandaGps);
+    if (lnLingkarGps) map.removeLayer(lnLingkarGps);
+    lnLingkarGps = L.circle([lat, lon], { radius: Math.max(accuracy, 50), color: "#3b82f6", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
+    lnPenandaGps = L.circleMarker([lat, lon], { radius: 8, weight: 3, color: "#ffffff", fillColor: "#2563eb", fillOpacity: 1 })
+      .addTo(map).bindTooltip("Lokasi saya", { permanent: true, direction: "top", offset: [0, -10], className: "ln-tip-tempat" });
+    if (typeof lnPenandaCari !== "undefined" && lnPenandaCari) { map.removeLayer(lnPenandaCari); }
+    if (minta) map.setView([lat, lon], 9, { animate: true });
+    tombol?.classList.remove("muat");
+    tombol?.classList.add("aktif");
+    lnGambar();
+    lnCekAlarm();
+  }, (err) => {
+    tombol?.classList.remove("muat");
+    if (!minta) return;
+    toast(err.code === 1 ? "Izin lokasi ditolak. Izinkan lokasi di pengaturan browser" : "Lokasi tidak bisa didapat, coba lagi");
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
+}
+
+/* ===================== PERINGATAN DINI SELURUH INDONESIA ===================== */
+let lnSemuaPeringatan = null, lnLapisPeringatan = null, lnSaringan = 0;
+function lnHitungSemua() {
+  if (lnSemuaPeringatan || !lnTitik) return lnSemuaPeringatan;
+  lnSemuaPeringatan = [];
+  lnTitik.places.forEach((p, i) => {
+    const r = lnRingkasTempat(lnTitik, i);
+    const ev = lnPeringatanDini(r);
+    if (ev.length) lnSemuaPeringatan.push({ i, nama: p[0], lat: p[1], lon: p[2], icao: p[3], zona: r.zona, ev, puncak: ev[0].tingkat });
+  });
+  lnSemuaPeringatan.sort((a, b) => b.puncak - a.puncak || a.ev[0].mulaiMs - b.ev[0].mulaiMs);
+  return lnSemuaPeringatan;
+}
+
+function lnBangunLonceng() {
+  const alat = document.querySelector(".alat");
+  if (!alat || document.getElementById("lnw-tombol")) return;
+  const t = lnEl("button", "lnw-tombol", lnIkon("notifications") + '<span class="lnw-hitung" hidden></span><span class="lnw-label">Peringatan dini</span>');
+  t.id = "lnw-tombol";
+  t.type = "button";
+  t.title = "Peringatan dini 48 jam ke depan";
+  const lnl = document.getElementById("lnl");
+  alat.insertBefore(t, lnl || null);
+  const panel = lnEl("section", "lnw-panel");
+  panel.id = "lnw-panel";
+  panel.hidden = true;
+  document.getElementById("ui").appendChild(panel);
+  t.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    t.classList.toggle("buka", !panel.hidden);
+    if (!panel.hidden) lnGambarLonceng();
+  });
+}
+
+function lnGambarLonceng() {
+  const panel = document.getElementById("lnw-panel");
+  const semua = lnHitungSemua();
+  if (!panel || !semua) return;
+  const jumlah = [0, 1, 2, 3].map((t) => semua.filter((x) => x.puncak === t).length);
+  const tampil = semua.filter((x) => !lnSaringan || x.puncak === lnSaringan).slice(0, 150);
+  const alarm = localStorage.getItem("ln-alarm") === "1";
+  panel.innerHTML = `
+    <header><b>${lnIkon("notifications_active")} Peringatan dini</b><small>48 jam ke depan · ${semua.length} lokasi</small>
+      <button type="button" class="lnw-tutup" title="Tutup">${lnIkon("close")}</button></header>
+    <div class="lnw-saring">
+      <button type="button" data-t="0" class="${lnSaringan === 0 ? "aktif" : ""}">Semua</button>
+      <button type="button" data-t="3" class="lnw-chip--3 ${lnSaringan === 3 ? "aktif" : ""}">Awas ${jumlah[3]}</button>
+      <button type="button" data-t="2" class="lnw-chip--2 ${lnSaringan === 2 ? "aktif" : ""}">Siaga ${jumlah[2]}</button>
+      <button type="button" data-t="1" class="lnw-chip--1 ${lnSaringan === 1 ? "aktif" : ""}">Waspada ${jumlah[1]}</button>
+    </div>
+    <label class="lnw-alarm"><input type="checkbox" id="lnw-alarm" ${alarm ? "checked" : ""}/>
+      <span>${lnIkon(alarm ? "alarm_on" : "alarm")} Alarm untuk lokasiku<small>Bunyi dan notifikasi bila ada Siaga atau Awas di lokasimu dalam 12 jam. Bekerja selama situs ini terbuka.</small></span></label>
+    <ol class="lnw-daftar">${tampil.map((x) => `
+      <li><button type="button" data-i="${x.i}">
+        <span class="lnw-chip lnw-chip--${x.puncak}">${LN_TINGKAT[x.puncak]}</span>
+        <span class="lnw-isi"><b>${x.nama.replace(/^(Kabupaten|Kota) /, "")}${x.icao ? " · " + x.icao : ""}</b>
+          <small>${x.ev.slice(0, 2).map((e) => `${lnIkon(e.ikon)}${e.judul}, ${lnRentangJam(e, x.zona)}`).join("<br>")}</small></span>
+      </button></li>`).join("") || '<li class="lnp-redup" style="padding:12px">Tidak ada peringatan.</li>'}</ol>
+    <p class="lnw-catatan">Dihitung dari prakiraan GFS dengan ambang umum, bukan peringatan resmi. Untuk keputusan keselamatan selalu ikuti BMKG dan BPBD setempat.</p>`;
+  panel.querySelector(".lnw-tutup").onclick = () => { panel.hidden = true; document.getElementById("lnw-tombol")?.classList.remove("buka"); };
+  panel.querySelectorAll(".lnw-saring button").forEach((b) => b.onclick = () => { lnSaringan = +b.dataset.t; lnGambarLonceng(); });
+  panel.querySelectorAll(".lnw-daftar button").forEach((b) => b.onclick = () => {
+    const p = lnTitik.places[+b.dataset.i];
+    lnHapusGps();
+    pickPlace(p[1], p[2], p[0]);
+    if (innerWidth <= 640) panel.hidden = true;
+  });
+  panel.querySelector("#lnw-alarm").onchange = (e) => lnSetelAlarm(e.target.checked);
+}
+
+/* Penanda berdenyut di peta untuk lokasi Siaga dan Awas dalam 24 jam. */
+function lnPasangPenandaPeringatan() {
+  const semua = lnHitungSemua();
+  const t = document.getElementById("lnw-tombol");
+  if (!semua) return;
+  const besar = semua.filter((x) => x.puncak >= 2);
+  const hitung = t?.querySelector(".lnw-hitung");
+  if (hitung) { hitung.hidden = !semua.length; hitung.textContent = semua.length > 99 ? "99+" : semua.length; }
+  t?.classList.toggle("bahaya", besar.length > 0);
+  if (lnLapisPeringatan) map.removeLayer(lnLapisPeringatan);
+  const batas = Date.now() + 24 * 3600000;
+  lnLapisPeringatan = L.layerGroup(besar.filter((x) => x.ev.some((e) => e.tingkat >= 2 && e.mulaiMs < batas)).map((x) =>
+    L.marker([x.lat, x.lon], {
+      icon: L.divIcon({ className: "lnw-denyut lnw-denyut--" + x.puncak, iconSize: [18, 18], html: "<i></i>" }),
+      title: `${LN_TINGKAT[x.puncak]}: ${x.nama}, ${x.ev[0].judul}`,
+    }).on("click", () => { lnHapusGps(); pickPlace(x.lat, x.lon, x.nama, { tanpaZoom: true }); })
+  )).addTo(map);
+}
+
+/* ===================== ALARM =====================
+   Situs statis tidak bisa mengirim notifikasi saat tertutup, itu butuh
+   server push. Jadi alarm ini memeriksa lokasimu tiap 10 menit SELAMA situs
+   terbuka, lalu berbunyi dan memunculkan notifikasi browser. Kejadian yang
+   sama tidak dibunyikan dua kali. */
+let _lnAudio = null;
+function lnBunyi() {
+  try {
+    _lnAudio = _lnAudio || new (window.AudioContext || window.webkitAudioContext)();
+    const a = _lnAudio, t0 = a.currentTime;
+    for (let k = 0; k < 3; k++) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = "sine"; o.frequency.value = k % 2 ? 660 : 880;
+      g.gain.setValueAtTime(0.0001, t0 + k * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.3, t0 + k * 0.35 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + k * 0.35 + 0.3);
+      o.connect(g).connect(a.destination);
+      o.start(t0 + k * 0.35); o.stop(t0 + k * 0.35 + 0.32);
+    }
+  } catch {}
+}
+async function lnSetelAlarm(nyala) {
+  localStorage.setItem("ln-alarm", nyala ? "1" : "0");
+  if (nyala) {
+    lnBunyi();   // juga membuka kunci suara browser, sebab dipicu klik
+    if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+    toast("Alarm menyala untuk " + (lnGps ? "lokasi GPS-mu" : (localStorage.getItem(LN_KOTA_KUNCI) || LN_KOTA_BAWAAN)));
+    lnCekAlarm(true);
+  }
+  lnGambarLonceng();
+}
+function lnCekAlarm(uji = false) {
+  if (localStorage.getItem("ln-alarm") !== "1" || !lnTitik) return;
+  let r = null;
+  if (lnGps && lnGps.r) r = lnGps.r;
+  else {
+    const nama = localStorage.getItem(LN_KOTA_KUNCI) || LN_KOTA_BAWAAN;
+    const i = lnTitik.places.findIndex((p) => p[0] === nama);
+    if (i >= 0) r = lnRingkasTempat(lnTitik, i);
+  }
+  if (!r) return;
+  const batas = Date.now() + 12 * 3600000;
+  const ev = lnPeringatanDini(r, 12).filter((e) => e.tingkat >= 2 && e.mulaiMs < batas);
+  let sudah = {};
+  try { sudah = JSON.parse(localStorage.getItem("ln-alarm-sudah") || "{}"); } catch {}
+  const baru = ev.filter((e) => !sudah[e.jenis + e.mulaiIso]);
+  if (!baru.length) { if (uji) toast("Alarm aktif. Saat ini tidak ada Siaga atau Awas di lokasimu dalam 12 jam"); return; }
+  baru.forEach((e) => { sudah[e.jenis + e.mulaiIso] = Date.now(); });
+  localStorage.setItem("ln-alarm-sudah", JSON.stringify(sudah));
+  const e = baru[0];
+  const tempat = lnGps ? "lokasimu" : r.nama.replace(/^(Kabupaten|Kota) /, "");
+  const pesan = `${LN_TINGKAT[e.tingkat]}: ${e.judul} di ${tempat}, ${lnRentangJam(e, r.zona)}`;
+  lnBunyi();
+  if ("Notification" in window && Notification.permission === "granted") {
+    try { new Notification("Peringatan dini · " + SITUS.nama, { body: pesan + "\n" + e.saran, icon: "img/logo-192.png", tag: e.jenis + e.mulaiIso }); } catch {}
+  }
+  lnTampilAlarm(pesan, e);
+}
+function lnTampilAlarm(pesan, e) {
+  document.getElementById("lnw-alarm-kotak")?.remove();
+  const k = lnEl("div", "lnw-alarm-kotak lnw-banner--" + e.tingkat, `
+    ${lnIkon("crisis_alert")}<div><b>${pesan}</b><p>${e.saran}</p></div>
+    <button type="button" title="Tutup">${lnIkon("close")}</button>`);
+  k.id = "lnw-alarm-kotak";
+  k.setAttribute("role", "alert");
+  k.querySelector("button").onclick = () => k.remove();
+  document.getElementById("ui").appendChild(k);
 }
 
 /* Dipanggil pickPlace di app.js setiap kali sebuah kota dipilih. */
@@ -241,6 +544,7 @@ function lnBukaKota(nama) {
   if (!lnTitik) return;
   const i = lnTitik.places.findIndex((p) => p[0] === nama);
   if (i < 0) return;
+  lnHapusGps();
   lnTempatAktif = i;
   lnHariAktif = 0;
   lnGambar();
@@ -266,6 +570,7 @@ function lnKlikPeta(e) {
 async function lnMulaiPrakiraan() {
   lnBangunPanel();
   lnBangunLapisan();
+  lnBangunLonceng();
   if (typeof map !== "undefined") map.on("click", lnKlikPeta);
   try {
     lnTitik = await lnAmbilTitik();
@@ -283,8 +588,14 @@ async function lnMulaiPrakiraan() {
   // Kotak cari dikosongkan lagi supaya siap diketik, nama kota sudah ada di judul panel.
   const inp = document.getElementById("search-input");
   if (inp) inp.value = "";
-  // Jam "sekarang" bergeser, gambar ulang tiap 10 menit.
-  setInterval(lnGambar, 600000);
+  // GPS otomatis kalau dulu sudah diizinkan, tanpa memunculkan izin lagi.
+  if (localStorage.getItem("ln-gps") === "1" && navigator.permissions) {
+    navigator.permissions.query({ name: "geolocation" }).then((s) => { if (s.state === "granted") lnCariLokasi(false); }).catch(() => {});
+  }
+  lnPasangPenandaPeringatan();
+  lnCekAlarm();
+  // Jam "sekarang" bergeser, gambar ulang dan periksa alarm tiap 10 menit.
+  setInterval(() => { lnSemuaPeringatan = null; lnGambar(); lnPasangPenandaPeringatan(); lnCekAlarm(); }, 600000);
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lnMulaiPrakiraan);

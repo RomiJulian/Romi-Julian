@@ -377,6 +377,24 @@ const LEGENDS = {
     cells: [["-10", "#5ac86a", 0], ["-25", "#ead821", 0], ["-50", "#f5a91e", 0],
             ["-100", "#e42320", 1], ["-200", "#8a29c8", 1], ["-400", "#4a0d67", 1]],
   },
+  // --- Penerbangan. Angkanya WAJIB sama dengan PALET_GUST, PALET_VIS, dan
+  // PALET_PLAFON di backend/pipeline/render.py. Legenda sendiri disembunyikan
+  // lewat CSS atas permintaan pemilik, tapi tetap dijaga sama. ---
+  gust_surface: {
+    head: "Hembusan, knot",
+    cells: [["15", "#5ac86a", 0], ["20", "#ead821", 0], ["25", "#f5a91e", 0],
+            ["35", "#e42320", 1], ["50", "#8a29c8", 1]],
+  },
+  visibility_surface: {
+    head: "Jarak pandang, km",
+    cells: [["0", "#c026d3", 1], ["1,6", "#e42320", 1], ["4,8", "#f5a91e", 0],
+            ["8", "#38bdf8", 0], ["10+", "transparent", 0]],
+  },
+  ceiling_surface: {
+    head: "Plafon, ft",
+    cells: [["0", "#c026d3", 1], ["500", "#e42320", 1], ["1000", "#f5a91e", 0],
+            ["3000", "#38bdf8", 0], ["10000+", "transparent", 0]],
+  },
   // --- Level stratosfer 70 hPa ---
 };
 
@@ -409,6 +427,7 @@ const LAYER_THEME = {
   wind_surface: _temaWaktu, rain_surface: _temaWaktu, rain_accum_surface: _temaWaktu,
   temp_surface: _temaWaktu, humidity_surface: _temaWaktu, cloud_surface: _temaWaktu, pressure_surface: _temaWaktu,
   storm_potential: _temaWaktu, cin_surface: _temaWaktu,
+  gust_surface: _temaWaktu, visibility_surface: _temaWaktu, ceiling_surface: _temaWaktu,
 };
 
 // Override warna border batas administrasi per-layer (selain default tema).

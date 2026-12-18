@@ -177,6 +177,41 @@ PALET_CIN = [
     (0,    (0x14, 0x37, 0x8F,   0)),
 ]
 
+# --- Penerbangan ---
+# Hembusan angin, knot. Di bawah 15 knot tembus pandang, tidak berarti bagi
+# pesawat. Ambang 25 dan 35 knot itu batas umum angin silang pesawat kecil
+# dan pesawat penumpang.
+PALET_GUST = [
+    (0,  (0x2F, 0x9E, 0x7A,   0)),
+    (15, (0x5A, 0xC8, 0x6A,   0)),
+    (20, (0xEA, 0xD8, 0x21, 160)),
+    (25, (0xF5, 0xA9, 0x1E, 200)),
+    (35, (0xE4, 0x23, 0x20, 225)),
+    (50, (0x8A, 0x29, 0xC8, 245)),
+]
+
+# Jarak pandang, kilometer. Makin pendek makin pekat. Di atas 8 km (kategori
+# VFR) tembus pandang. Batas 1,6 / 4,8 / 8 km itu batas LIFR, IFR, dan MVFR.
+PALET_VIS = [
+    (0.0,  (0xC0, 0x26, 0xD3, 240)),
+    (1.6,  (0xE4, 0x23, 0x20, 220)),
+    (4.8,  (0xF5, 0xA9, 0x1E, 180)),
+    (8.0,  (0x38, 0xBD, 0xF8,  60)),
+    (10.0, (0x38, 0xBD, 0xF8,   0)),
+    (30.0, (0x38, 0xBD, 0xF8,   0)),
+]
+
+# Plafon awan, kaki. Sel tanpa plafon sudah NaN dan tembus pandang sendiri.
+# Batas 500 / 1000 / 3000 kaki itu batas LIFR, IFR, dan MVFR.
+PALET_PLAFON = [
+    (0,     (0xC0, 0x26, 0xD3, 245)),
+    (500,   (0xE4, 0x23, 0x20, 225)),
+    (1000,  (0xF5, 0xA9, 0x1E, 200)),
+    (3000,  (0x38, 0xBD, 0xF8, 120)),
+    (10000, (0x38, 0xBD, 0xF8,  40)),
+    (40000, (0x38, 0xBD, 0xF8,   0)),
+]
+
 # Daftar palet per parameter. Parameter baru wajib didaftarkan di sini, kalau
 # tidak olah_lapisan() berhenti dengan pesan yang menyebut nama parameternya.
 PALET = {
@@ -188,6 +223,9 @@ PALET = {
     "pressure_surface": PALET_TEKANAN,
     "storm_potential": PALET_CAPE,
     "cin_surface": PALET_CIN,
+    "gust_surface": PALET_GUST,
+    "visibility_surface": PALET_VIS,
+    "ceiling_surface": PALET_PLAFON,
 }
 
 
@@ -296,14 +334,19 @@ def kemas_vektor_png(u: np.ndarray, v: np.ndarray, unscale: list[float], tujuan:
 
 
 def tulis_velocity_json(u: np.ndarray, v: np.ndarray, kisi: dict,
-                        run: dt.datetime, fstep: int, tujuan: Path) -> None:
+                        run: dt.datetime, fstep: int, tujuan: Path, lompat: int = 2) -> None:
     """Tulis berkas yang dipakai animasi partikel angin di peta.
 
     Bentuknya mengikuti format velocity yang sudah baku, satu blok untuk u dan
     satu untuk v. Urutan datanya per baris, dari utara ke selatan dan dari
     barat ke timur, sama dengan urutan baris gambar.
     """
-    nx, ny = kisi["width"], kisi["height"]
+    # Dijarangkan jadi 0,5 derajat. Partikel tidak butuh kisi serapat gambar,
+    # dan dengan langkah per jam berkas ini yang paling besar di situs.
+    u, v = u[::lompat, ::lompat], v[::lompat, ::lompat]
+    ny, nx = u.shape
+    kisi = {**kisi, "south": kisi["north"] - (ny - 1) * lompat * (kisi["north"] - kisi["south"]) / (kisi["height"] - 1),
+            "east": kisi["west"] + (nx - 1) * lompat * (kisi["east"] - kisi["west"]) / (kisi["width"] - 1)}
     kepala = {
         "lo1": kisi["west"], "la1": kisi["north"],
         "lo2": kisi["east"], "la2": kisi["south"],
@@ -363,6 +406,23 @@ def indeks_titik(kisi: dict, tempat: list[dict]) -> list[tuple[int, int] | None]
     return hasil
 
 
+def potong_kotak(nilai: np.ndarray, kisi: dict, kotak: tuple) -> tuple[np.ndarray, dict]:
+    """Potongan kisi di dalam kotak (barat, selatan, timur, utara).
+
+    Baris 0 tetap utara dan kolom 0 tetap barat, sama dengan gambar.
+    """
+    b, s, t, u = kotak
+    dlon = (kisi["east"] - kisi["west"]) / (kisi["width"] - 1)
+    dlat = (kisi["north"] - kisi["south"]) / (kisi["height"] - 1)
+    c0 = max(0, int(round((b - kisi["west"]) / dlon)))
+    c1 = min(kisi["width"] - 1, int(round((t - kisi["west"]) / dlon)))
+    r0 = max(0, int(round((kisi["north"] - u) / dlat)))
+    r1 = min(kisi["height"] - 1, int(round((kisi["north"] - s) / dlat)))
+    meta = {"west": kisi["west"] + c0 * dlon, "north": kisi["north"] - r0 * dlat,
+            "dx": dlon, "dy": dlat, "nx": c1 - c0 + 1, "ny": r1 - r0 + 1}
+    return nilai[r0:r1 + 1, c0:c1 + 1], meta
+
+
 def sampel(nilai: np.ndarray, sel: list, desimal: int = 1) -> list:
     """Nilai di sel tiap tempat, None kalau di luar kisi atau tanpa data."""
     keluar = []
@@ -376,7 +436,8 @@ def sampel(nilai: np.ndarray, sel: list, desimal: int = 1) -> list:
 
 
 def olah_angin(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
-               folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None) -> dict:
+               folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None,
+               kotak: tuple | None = None) -> dict:
     """Olah satu GRIB angin menjadi gambar kecepatan, PNG data, dan velocity JSON."""
     lapisan = LAYERS[kunci]
     u, v, kisi = baca_angin(berkas_grib)
@@ -407,12 +468,14 @@ def olah_angin(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
         # Arah asal angin, derajat dari utara searah jarum jam, cara meteorologi.
         arah = (270.0 - np.degrees(np.arctan2(v, u))) % 360.0
         keterangan["_titik"] = {"wind": sampel(knot, sel, 0), "wdir": sampel(arah, sel, 0)}
+        if kotak:
+            keterangan["_kisi"] = {"wind": potong_kotak(knot, kisi, kotak), "wdir": potong_kotak(arah, kisi, kotak)}
     return keterangan
 
 
 def olah_skalar(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
                 folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None,
-                nama_titik: str | None = None) -> dict:
+                nama_titik: str | None = None, kotak: tuple | None = None) -> dict:
     """Olah satu GRIB skalar menjadi satu gambar dan satu berkas keterangan."""
     lapisan = LAYERS[kunci]
     nilai, kisi = baca_skalar(berkas_grib, lapisan.get("filter_keys"))
@@ -423,6 +486,8 @@ def olah_skalar(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
                                run + dt.timedelta(hours=fstep), f"f{fstep:03d}", folder)
     if tempat and nama_titik:
         ket["_titik"] = {nama_titik: sampel(nilai, indeks_titik(kisi, tempat), 1)}
+        if kotak:
+            ket["_kisi"] = {nama_titik: potong_kotak(nilai, kisi, kotak)}
     return ket
 
 

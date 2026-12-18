@@ -157,7 +157,7 @@ perubahan tampak menuntutnya, berhenti dan tanyakan dulu.
 ## Prakiraan kota, titik.json
 
 Selain gambar, pipeline menulis `frontend/data/output/gfs/titik.json`, deret
-prakiraan tiap 3 jam untuk 514 kota dan kabupaten dari
+prakiraan per jam untuk 514 kota dan kabupaten dari
 `frontend/data/id_places.json`. Nilainya diambil dari sel kisi terdekat,
 memakai array yang sama dengan gambar peta, jadi angkanya tidak mungkin
 berbeda dari warnanya. Lapisan yang disampel diatur `TITIK_VAR` di config.
@@ -172,9 +172,57 @@ Panel di peta (`prakiraan.js`) dan halaman Data membaca berkas ini lewat
 `lnAmbilTitik()` dan `lnRingkasTempat()` di `situs.js`. Kategori hujan per jam
 dan per hari mengikuti BMKG, dan zona WIB/WITA/WIT dihampiri dari bujur.
 
-Jangkauan prakiraan sekarang 0 sampai 120 jam tiap 3 jam, 41 langkah. Satu
-run penuh di Actions sekitar 10 sampai 15 menit dan keluarannya sekitar
-300 MB, terutama velocity JSON angin.
+Jangkauan prakiraan sekarang PER JAM dari 0 sampai 48 jam, lalu tiap 3 jam
+sampai 120 jam, 73 langkah (`FORECAST_STEPS`). Karena jaraknya tidak seragam,
+tiap langkah di `lnRingkasDeret()` membawa `dt` (jam yang diwakilinya), dan
+jumlah hujan harian dihitung `r * dt`. Jangan menganggap jaraknya 3 jam.
+
+NOMADS membatasi sekitar 120 permintaan per menit. `unduh.py` menjaga jeda
+`JEDA_PERMINTAAN` dan mengulang 429 atau 5xx. Satu run penuh di Actions
+sekitar 30 sampai 45 menit. Velocity JSON angin ditipiskan ke 0,5 derajat
+(`lompat=2`) supaya keluarannya tetap jauh di bawah batas 1 GB Pages.
+
+Selain 514 kota, `titik.json` memuat 25 bandara dari
+`frontend/data/bandara.json`. Tempat bandara punya elemen keempat, kode ICAO,
+`[nama, lat, lon, icao]`. Halaman Data memisahkan keduanya dengan `r.icao`.
+
+## GPS, kisi_titik.bin
+
+Supaya posisi GPS pembaca tidak dibulatkan ke kota terdekat, pipeline juga
+menulis `kisi_titik.bin` dan `kisi_titik.json`: semua variabel `TITIK_VAR`
+untuk kotak Indonesia `KOTAK_GPS`, int16 little endian, susunan
+`[baris][kolom][variabel][waktu]`, nilai hilang -32768, dibagi `skala` di
+berkas json. Baris 0 paling utara. `lnAmbilSel()` di `situs.js` mengambil
+satu sel saja lewat HTTP Range, jadi server WAJIB mendukung Range (Pages
+mendukung, `dev_server.py` sudah ditambah). Kalau gagal, panel jatuh ke kota
+terdekat.
+
+## Peringatan dini dan alarm
+
+`lnPeringatanDini(r)` di `situs.js` menurunkan kejadian Waspada, Siaga, Awas
+dari deret per jam (hujan, banjir harian, angin atau hembusan, petir, panas,
+siklon, jarak pandang). Ambangnya tertulis di fungsi itu. Ini turunan model,
+bukan peringatan resmi BMKG, dan teks di situs wajib tetap mengatakan itu.
+
+Lonceng di peta (`prakiraan.js`) merangkum semua tempat, memberi penanda
+berdenyut untuk Siaga dan Awas 24 jam ke depan, dan alarm opsional (Notification
+API dan bunyi WebAudio) untuk lokasi pembaca. Tidak ada server push, jadi alarm
+hanya berbunyi selama situs terbuka.
+
+## Penerbangan
+
+Tiga lapisan, `gust_surface` (GUST, knot), `visibility_surface` (VIS, km),
+`ceiling_surface` (HGT pada `cloud_ceiling`, kaki). GFS mengisi "tidak ada
+plafon" dengan sekitar 65617 kaki, jadi nilai di atas 30000 kaki dibaca
+"tanpa plafon". Kategori VFR, MVFR, IFR, LIFR mengikuti FAA di
+`lnKategoriTerbang()`.
+
+## Legenda
+
+Bilah legenda vertikal (mm 1 sampai 60 dan lainnya) disembunyikan lewat CSS di
+`situs.css` atas permintaan pemilik. `LEGENDS` di `app.js` tetap wajib sama
+dengan palet `render.py`, sebab aturan 4 tetap berlaku dan legenda bisa
+dinyalakan lagi dengan menghapus satu aturan CSS.
 
 ## Login Google
 
