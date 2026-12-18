@@ -1,21 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Langit Nusantara">
-  <!-- Logo Langit Nusantara. Lingkaran bergradasi = langit, dua gelombang
-       yang dipotong tembus = angin dan laut kepulauan, titik = matahari.
-       Potongan memakai mask, jadi logonya tetap benar di latar apa pun. -->
+  <!-- Logo Langit Nusantara, konsep Isobar. Tiga garis tekanan yang
+       memusat ke satu titik: pusat sistem cuaca, cara peta membaca langit.
+       Gradasi toska ke biru sama dengan warna aksen situs. -->
   <defs>
-    <linearGradient id="ln-langit" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+    <linearGradient id="ln-isobar" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="110">
       <stop offset="0" stop-color="#5DEBD7"/>
-      <stop offset="0.55" stop-color="#38A3E8"/>
       <stop offset="1" stop-color="#2557E0"/>
     </linearGradient>
-    <mask id="ln-potong">
-      <circle cx="60" cy="60" r="52" fill="#fff"/>
-      <g fill="none" stroke="#000" stroke-width="6" stroke-linecap="round">
-        <path d="M0 67 C22 52, 42 80, 64 65 S102 53, 120 62"/>
-        <path d="M0 86 C24 74, 46 98, 70 84 S106 74, 120 81"/>
-      </g>
-      <circle cx="76" cy="37" r="8" fill="#000"/>
-    </mask>
   </defs>
-  <circle cx="60" cy="60" r="52" fill="url(#ln-langit)" mask="url(#ln-potong)"/>
+  <g fill="none" stroke="url(#ln-isobar)" stroke-width="3.2">
+    <circle cx="60" cy="60" r="50"/>
+    <circle cx="66" cy="56" r="36"/>
+    <circle cx="71" cy="52" r="22"/>
+  </g>
+  <circle cx="75" cy="49" r="7" fill="url(#ln-isobar)"/>
 </svg>
