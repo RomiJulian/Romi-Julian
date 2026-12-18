@@ -19,6 +19,15 @@
     gust_surface: "linear-gradient(135deg,#0ea5e9,#f59e0b,#dc2626)",
     visibility_surface: "linear-gradient(135deg,#7c3aed,#ec4899,#e2e8f0)",
     ceiling_surface: "linear-gradient(135deg,#6366f1,#22d3ee,#e0f2fe)",
+    pm25_surface: "linear-gradient(135deg,#22c55e,#3b82f6,#facc15,#dc2626)",
+    pm10_surface: "linear-gradient(135deg,#16a34a,#60a5fa,#f59e0b)",
+    so2_surface: "linear-gradient(135deg,#22c55e,#facc15,#7e22ce)",
+    co_surface: "linear-gradient(135deg,#64748b,#f97316,#dc2626)",
+    no2_surface: "linear-gradient(135deg,#0ea5e9,#facc15,#b91c1c)",
+    o3_surface: "linear-gradient(135deg,#38bdf8,#a3e635,#f59e0b)",
+    co2_surface: "linear-gradient(135deg,#3b82f6,#14b8a6,#f97316)",
+    hcho_surface: "linear-gradient(135deg,#14b8a6,#facc15,#c026d3)",
+    fire_weather: "linear-gradient(135deg,#16a34a,#facc15,#f97316,#b91c1c)",
   };
   /* Warna kategori hujan harian BMKG, tingkat 0 sampai 5. */
   const WARNA_HUJAN = ["#334155", "#7dd3fc", "#38bdf8", "#2563eb", "#7c3aed", "#db2777"];

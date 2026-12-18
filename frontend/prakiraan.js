@@ -43,8 +43,10 @@ function lnBangunPanel() {
       <div class="lnp-pesan">Memuat prakiraan kota…</div>
     </div>`;
   ui.appendChild(p);
-  // Di HP panel mulai terlipat, cukup nama kota dan suhu sekarang.
-  if (innerWidth <= 640) p.classList.add("lnp--lipat");
+  // Panel bisa diperkecil di semua ukuran layar supaya peta lega. Pilihan
+  // terakhir diingat. Di HP bawaannya terlipat.
+  const lipatSimpan = localStorage.getItem("ln-panel-lipat");
+  if (lipatSimpan === "1" || (lipatSimpan === null && innerWidth <= 640)) p.classList.add("lnp--lipat");
   // Kotak cari asli dipindah ke dalam panel. Pendengarnya di app.js menempel
   // pada elemennya, jadi tetap bekerja di tempat baru.
   const sw = document.querySelector(".search-wrap");
@@ -59,18 +61,37 @@ function lnBangunPanel() {
   gps.addEventListener("click", () => lnCariLokasi(true));
   p.querySelector(".lnp-cari").appendChild(gps);
   // Tombol lipat untuk layar kecil.
-  const lipat = lnEl("button", "lnp-lipat", lnIkon("expand_less"));
+  const lipat = lnEl("button", "lnp-lipat");
   lipat.type = "button";
-  lipat.title = "Lipat panel";
-  if (innerWidth <= 640) lipat.innerHTML = lnIkon("expand_more");
+  lipat.id = "lnp-lipat";
+  const tandai = () => {
+    const tutup = p.classList.contains("lnp--lipat");
+    lipat.innerHTML = lnIkon(tutup ? "expand_more" : "expand_less");
+    lipat.title = tutup ? "Buka panel prakiraan" : "Perkecil panel supaya peta lega";
+    lipat.setAttribute("aria-expanded", String(!tutup));
+  };
   lipat.addEventListener("click", () => {
     const tutup = p.classList.toggle("lnp--lipat");
-    lipat.innerHTML = lnIkon(tutup ? "expand_more" : "expand_less");
+    localStorage.setItem("ln-panel-lipat", tutup ? "1" : "0");
+    tandai();
   });
+  tandai();
   p.querySelector(".lnp-cari").appendChild(lipat);
+  // Ringkasan baris tunggal saat terlipat bisa diklik untuk membuka lagi.
+  p.querySelector(".lnp-isi").addEventListener("click", (e) => {
+    if (!p.classList.contains("lnp--lipat") || e.target.closest("button")) return;
+    p.classList.remove("lnp--lipat");
+    localStorage.setItem("ln-panel-lipat", "0");
+    tandai();
+  });
 }
 
-/* ---------- daftar parameter kanan, pola windy ---------- */
+/* ---------- MENU PARAMETER ----------
+   Semua parameter dipilih dari satu menu berkelompok, menggantikan daftar
+   kanan. Tombol asli .layer-btn di peta.html tetap sumber kebenaran: menu
+   cuma mengklik tombol itu, jadi app.js tidak perlu tahu menu ini ada.
+   Lapisan tanpa data diredupkan app.js dengan kelas .disabled, dan menu
+   ikut membacanya. */
 const LN_WARNA_LAPISAN = {
   wind_surface: "linear-gradient(135deg,#3b82f6,#22c55e,#eab308)",
   rain_surface: "linear-gradient(135deg,#1e3a8a,#06b6d4,#a3e635)",
@@ -84,42 +105,168 @@ const LN_WARNA_LAPISAN = {
   gust_surface: "linear-gradient(135deg,#16a34a,#f59e0b,#dc2626)",
   visibility_surface: "linear-gradient(135deg,#c026d3,#ef4444,#38bdf8)",
   ceiling_surface: "linear-gradient(135deg,#0ea5e9,#6366f1,#c026d3)",
+  pm25_surface: "linear-gradient(135deg,#22c55e,#3b82f6,#facc15,#dc2626)",
+  pm10_surface: "linear-gradient(135deg,#16a34a,#60a5fa,#f59e0b)",
+  so2_surface: "linear-gradient(135deg,#22c55e,#facc15,#7e22ce)",
+  co_surface: "linear-gradient(135deg,#64748b,#f97316,#dc2626)",
+  no2_surface: "linear-gradient(135deg,#0ea5e9,#facc15,#b91c1c)",
+  o3_surface: "linear-gradient(135deg,#38bdf8,#a3e635,#f59e0b)",
+  co2_surface: "linear-gradient(135deg,#3b82f6,#14b8a6,#f97316)",
+  hcho_surface: "linear-gradient(135deg,#14b8a6,#facc15,#c026d3)",
+  fire_weather: "linear-gradient(135deg,#16a34a,#facc15,#f97316,#b91c1c)",
 };
-const LN_LAPISAN_TERBANG = new Set(["gust_surface", "visibility_surface", "ceiling_surface"]);
-function lnBangunLapisan() {
+const LN_MENU = [
+  { judul: "Cuaca", ikon: "partly_cloudy_day", isi: ["wind_surface", "rain_surface", "rain_accum_surface", "temp_surface", "humidity_surface", "cloud_surface", "pressure_surface"] },
+  { judul: "Badai", ikon: "thunderstorm", isi: ["storm_potential", "cin_surface"] },
+  { judul: "Penerbangan", ikon: "flight", isi: ["gust_surface", "visibility_surface", "ceiling_surface"] },
+  { judul: "Kualitas udara", ikon: "air", isi: ["pm25_surface", "pm10_surface", "so2_surface", "co_surface", "no2_surface", "o3_surface", "co2_surface", "hcho_surface"],
+    catatan: "Prakiraan CAMS (Copernicus) lewat Open-Meteo, wilayah Indonesia." },
+  { judul: "Kebakaran", ikon: "local_fire_department", isi: ["fire_weather", "@panas"],
+    catatan: "Titik panas: deteksi satelit NASA FIRMS 48 jam terakhir, bisa dinyalakan bersama lapisan lain." },
+];
+function lnNamaLapisan(kunci) {
+  const btn = document.querySelector(`.layers .layer-btn[data-layer="${kunci}"] .lb-txt`);
+  return (PARAMETER[kunci] && PARAMETER[kunci].nama) || (btn ? btn.textContent.trim() : kunci);
+}
+function lnBangunMenu() {
   const alat = document.querySelector(".alat");
-  if (!alat || document.getElementById("lnl")) return;
-  const daftar = lnEl("div", "lnl");
-  daftar.id = "lnl";
-  daftar.setAttribute("role", "list");
-  let judulTerbang = false;
-  for (const btn of document.querySelectorAll(".layers .layer-btn[data-layer]")) {
-    const kunci = btn.dataset.layer, info = PARAMETER[kunci] || {};
-    if (LN_LAPISAN_TERBANG.has(kunci) && !judulTerbang) {
-      daftar.appendChild(lnEl("div", "lnl-judul", lnIkon("flight") + " Penerbangan"));
-      judulTerbang = true;
-    }
-    const b = lnEl("button", "lnl-item",
-      `<span class="lnl-nama">${info.nama || btn.dataset.tip}</span>
-       <span class="lnl-bulat" style="background:${LN_WARNA_LAPISAN[kunci] || "#334155"}">${lnIkon(info.ikon || "layers")}</span>`);
-    b.type = "button";
-    b.dataset.lapisan = kunci;
-    b.title = info.ringkas || "";
-    b.addEventListener("click", () => btn.click());
-    daftar.appendChild(b);
-  }
-  alat.appendChild(daftar);
-  // Ikut keadaan tombol asli: menyala, redup, atau disembunyikan app.js.
+  if (!alat || document.getElementById("lnm-tombol")) return;
+  const tombol = lnEl("button", "lnm-tombol", lnIkon("layers") + '<span class="lnm-label">Parameter</span><b id="lnm-aktif"></b>' + lnIkon("expand_more", "lnm-panah"));
+  tombol.type = "button";
+  tombol.id = "lnm-tombol";
+  tombol.setAttribute("aria-haspopup", "true");
+  tombol.setAttribute("aria-expanded", "false");
+  alat.insertBefore(tombol, document.getElementById("lnw-tombol") || alat.firstChild);
+
+  const panel = lnEl("section", "lnm-panel");
+  panel.id = "lnm-panel";
+  panel.hidden = true;
+  panel.setAttribute("aria-label", "Menu parameter");
+  panel.innerHTML = `
+    <header><b>${lnIkon("layers")} Pilih parameter</b>
+      <label class="lnm-cari">${lnIkon("search")}<input type="search" id="lnm-cari" placeholder="Cari parameter" autocomplete="off"></label>
+      <button type="button" class="lnm-tutup" title="Tutup">${lnIkon("close")}</button></header>
+    <div class="lnm-isi">${LN_MENU.map((g) => `
+      <div class="lnm-grup">
+        <h3>${lnIkon(g.ikon)} ${g.judul}</h3>
+        <div class="lnm-kisi">${g.isi.map((k) => k === "@panas" ? `
+          <button type="button" class="lnm-item lnm-item--panas" id="lnm-panas" data-cari="titik panas hotspot api kebakaran firms">
+            <span class="lnm-bulat" style="background:radial-gradient(circle,#fde047 0 18%,#f97316 19% 45%,#b91c1c 46%)">${lnIkon("whatshot")}</span>
+            <span class="lnm-teks"><b>Titik Panas</b><small>Satelit, 48 jam</small></span>
+            <span class="lnm-saklar" aria-hidden="true"></span>
+          </button>` : `
+          <button type="button" class="lnm-item" data-lapisan="${k}" data-cari="${(lnNamaLapisan(k) + " " + (PARAMETER[k]?.ringkas || "")).toLowerCase()}" title="${PARAMETER[k]?.ringkas || ""}">
+            <span class="lnm-bulat" style="background:${LN_WARNA_LAPISAN[k] || "#334155"}">${lnIkon(PARAMETER[k]?.ikon || "layers")}</span>
+            <span class="lnm-teks"><b>${lnNamaLapisan(k)}</b><small>${PARAMETER[k]?.satuan || ""}</small></span>
+          </button>`).join("")}</div>
+        ${g.catatan ? `<p class="lnm-catatan">${g.catatan}</p>` : ""}
+      </div>`).join("")}
+    </div>`;
+  document.getElementById("ui").appendChild(panel);
+
+  const buka = (ya) => {
+    panel.hidden = !ya;
+    tombol.classList.toggle("buka", ya);
+    tombol.setAttribute("aria-expanded", String(ya));
+    if (ya) { document.getElementById("lnw-panel")?.setAttribute("hidden", ""); document.getElementById("lnw-tombol")?.classList.remove("buka"); }
+  };
+  tombol.addEventListener("click", () => buka(panel.hidden));
+  panel.querySelector(".lnm-tutup").addEventListener("click", () => buka(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") buka(false); });
+  // Badge "Parameter : ..." di kiri atas ikut membuka menu.
+  const badge = document.getElementById("par-badge");
+  if (badge) { badge.style.cursor = "pointer"; badge.title = "Ganti parameter"; badge.addEventListener("click", () => buka(true)); }
+
+  panel.querySelectorAll(".lnm-item[data-lapisan]").forEach((b) => b.addEventListener("click", () => {
+    const asli = document.querySelector(`.layers .layer-btn[data-layer="${b.dataset.lapisan}"]`);
+    if (!asli || asli.classList.contains("disabled")) return;
+    asli.click();
+    if (innerWidth <= 640) buka(false);
+  }));
+  panel.querySelector("#lnm-panas").addEventListener("click", () => lnSetelPanas(!lnPanasNyala));
+  panel.querySelector("#lnm-cari").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    panel.querySelectorAll(".lnm-item").forEach((b) => b.hidden = q && !b.dataset.cari.includes(q));
+    panel.querySelectorAll(".lnm-grup").forEach((g) => g.hidden = ![...g.querySelectorAll(".lnm-item")].some((b) => !b.hidden));
+  });
+
+  // Ikut keadaan tombol asli: menyala, atau redup karena belum ada data.
   const sinkron = () => {
-    for (const b of daftar.querySelectorAll(".lnl-item")) {
+    let aktif = null;
+    for (const b of panel.querySelectorAll(".lnm-item[data-lapisan]")) {
       const asli = document.querySelector(`.layers .layer-btn[data-layer="${b.dataset.lapisan}"]`);
-      if (!asli) continue;
-      b.classList.toggle("aktif", asli.classList.contains("active"));
-      b.classList.toggle("redup", asli.classList.contains("disabled"));
+      const nyala = !!asli && asli.classList.contains("active");
+      b.classList.toggle("aktif", nyala);
+      b.classList.toggle("redup", !asli || asli.classList.contains("disabled"));
+      if (nyala) aktif = b.dataset.lapisan;
     }
+    const t = document.getElementById("lnm-aktif");
+    if (t) t.textContent = aktif ? lnNamaLapisan(aktif) : "";
   };
   new MutationObserver(sinkron).observe(document.querySelector(".layers"), { subtree: true, attributes: true, attributeFilter: ["class"] });
   sinkron();
+}
+
+/* ---------- TITIK PANAS, NASA FIRMS ---------- */
+let lnPanas = null, lnPanasLapis = null, lnPanasNyala = false, lnPanasKotak = null;
+const LN_PANAS_WARNA = { h: "#dc2626", n: "#f97316", l: "#facc15" };
+const LN_PANAS_KATA = { h: "tinggi", n: "nominal", l: "rendah" };
+const LN_SATELIT = { N: "VIIRS Suomi NPP", N20: "VIIRS NOAA-20", N21: "VIIRS NOAA-21", Terra: "MODIS Terra", Aqua: "MODIS Aqua", T: "MODIS Terra", A: "MODIS Aqua" };
+async function lnAmbilPanas() {
+  if (lnPanas) return lnPanas;
+  const r = await fetch(LN_DATA + "titik_panas.json", { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  lnPanas = await r.json();
+  return lnPanas;
+}
+async function lnSetelPanas(nyala) {
+  lnPanasNyala = nyala;
+  localStorage.setItem("ln-panas", nyala ? "1" : "0");
+  document.getElementById("lnm-panas")?.classList.toggle("aktif", nyala);
+  if (lnPanasLapis) { map.removeLayer(lnPanasLapis); lnPanasLapis = null; }
+  lnPanasKotak?.remove(); lnPanasKotak = null;
+  if (!nyala) return;
+  let d;
+  try { d = await lnAmbilPanas(); } catch (e) {
+    if (typeof toast === "function") toast("Data titik panas belum tersedia. Jalankan workflow Perbarui data.");
+    lnPanasNyala = false;
+    document.getElementById("lnm-panas")?.classList.remove("aktif");
+    return;
+  }
+  const kanvas = L.canvas({ padding: 0.3 });
+  const kini = Date.now();
+  lnPanasLapis = L.layerGroup(d.titik.map(([lat, lon, frp, conf, sat, waktu, siang]) => {
+    const jam = (kini - new Date(waktu).getTime()) / 3600000;
+    const z = lnZona(lon), lok = lnLokal(waktu, z);
+    return L.circleMarker([lat, lon], {
+      renderer: kanvas, radius: Math.max(3, Math.min(9, 3 + Math.sqrt(frp) / 2)),
+      color: "#1c0a00", weight: 0.8, fillColor: LN_PANAS_WARNA[conf] || "#f97316",
+      fillOpacity: jam < 12 ? 0.95 : 0.6,
+    }).bindPopup(`<b>Titik panas</b><br>${LN_SATELIT[sat] || sat}, keyakinan ${LN_PANAS_KATA[conf] || conf}<br>
+      Daya radiasi api ${angka(frp, 1)} MW<br>${LN_HARI_PANJANG[lok.getUTCDay()]} ${lok.getUTCDate()} ${LN_BULAN[lok.getUTCMonth()]}, ${lnJam(lok)} ${z.nama}
+      (${jam < 1 ? "kurang dari 1 jam" : angka(jam, 0) + " jam"} lalu, ${siang ? "siang" : "malam"})<br>
+      <small>${lat.toFixed(3)}°, ${lon.toFixed(3)}°</small>`);
+  }));
+  lnPanasLapis.addTo(map);
+  const n = { h: 0, n: 0, l: 0 };
+  d.titik.forEach((t) => n[t[3]] = (n[t[3]] || 0) + 1);
+  lnPanasKotak = lnEl("div", "lnh-kotak", `
+    <b>${lnIkon("whatshot")} ${angka(d.titik.length, 0)} titik panas, 48 jam</b>
+    <span><i style="background:${LN_PANAS_WARNA.h}"></i>Keyakinan tinggi ${n.h}</span>
+    <span><i style="background:${LN_PANAS_WARNA.n}"></i>Nominal ${n.n}</span>
+    <span><i style="background:${LN_PANAS_WARNA.l}"></i>Rendah ${n.l}</span>
+    <small>NASA FIRMS · diperbarui ${sejak(d.generated_at)}. Titik panas bukan selalu kebakaran hutan, bisa juga api industri atau pembakaran lahan.</small>
+    <button type="button" title="Sembunyikan titik panas">${lnIkon("close")}</button>`);
+  lnPanasKotak.querySelector("button").onclick = () => lnSetelPanas(false);
+  document.getElementById("ui").appendChild(lnPanasKotak);
+  lnGambar();
+}
+/* Titik panas dalam radius km dari satu titik. */
+function lnPanasDekat(lat, lon, km = 50) {
+  if (!lnPanas) return null;
+  const ada = lnPanas.titik.map((t) => ({ t, km: lnJarakKm(lat, lon, t[0], t[1]) })).filter((x) => x.km <= km);
+  ada.sort((a, b) => a.km - b.km);
+  return ada;
 }
 
 /* ---------- isi panel ---------- */
@@ -186,6 +333,43 @@ function lnHtmlTerbang(r, now) {
     <div class="lnt-strip" title="Kategori penerbangan per jam">${depan.map((l) => l.terbang ? `<span class="${l.terbang.kelas}" title="${lnJam(l.lok)} ${r.zona.nama}: ${l.terbang.kode}"><i>${l.terbang.kode}</i><small>${lnJam(l.lok).slice(0, 2)}</small></span>` : "").join("")}</div>
     ${bandara}
     <p class="lnp-redup">VFR baik · MVFR marginal · IFR buruk · LIFR sangat buruk. Turunan dari jarak pandang dan plafon GFS, bukan METAR atau TAF resmi.</p>
+  </details>`;
+}
+
+function lnHtmlUdara(r, now) {
+  const u = now.udara || {};
+  if (!LN_UDARA.some((v) => u[v] != null)) return "";
+  const sub = ["pm25", "pm10", "so2", "co", "no2", "o3"].map((v) => ({ v, i: lnIspu(v, u[v]) })).filter((x) => x.i);
+  const utama = sub.reduce((a, b) => (b.i.indeks > (a ? a.i.indeks : -1) ? b : a), null);
+  const isi = LN_UDARA.filter((v) => u[v] != null).map((v) => {
+    const i = lnIspu(v, u[v]);
+    const desimal = v === "hcho" ? 1 : v === "co" || v === "co2" ? 0 : 1;
+    return `<div><small>${LN_UDARA_NAMA[v]}</small><b>${i ? `<i style="background:${i.warna}"></i>` : ""}${angka(u[v], desimal)}</b><small>${v === "co2" ? "ppm" : "\u00b5g/m\u00b3"}</small></div>`;
+  }).join("");
+  return `<details class="lnp-detail lnp-udara" ${localStorage.getItem("ln-udara") === "0" ? "" : "open"}>
+    <summary>${lnIkon("air")} Kualitas udara ${utama ? `<span class="lnu-chip" style="background:${utama.i.warna}">ISPU ${utama.i.indeks} · ${utama.i.kata}</span>` : ""}</summary>
+    ${utama ? `<p class="lnt-kata">${utama.i.saran} <span class="lnp-redup">Penentu: ${LN_UDARA_NAMA[utama.v]}.</span></p>` : ""}
+    <div class="lnu-kisi">${isi}</div>
+    <p class="lnp-redup">Prakiraan CAMS (Copernicus/ECMWF) lewat Open-Meteo, jam yang sama dengan peta. ISPU dihitung dari konsentrasi sesaat, ISPU resmi KLHK memakai rata rata 24 jam. VOC diwakili formaldehida (HCHO).</p>
+  </details>`;
+}
+
+function lnHtmlApi(r, now) {
+  const f = lnKategoriFfwi(now.ffwi);
+  const dekat = lnPanasDekat(r.lat, r.lon, 50);
+  if (!f && !dekat) return "";
+  let teks = "";
+  if (dekat) {
+    teks = dekat.length
+      ? `<p><b>${dekat.length}</b> titik panas satelit dalam 50 km selama 48 jam terakhir, terdekat ${angka(dekat[0].km, 0)} km (${LN_PANAS_KATA[dekat[0].t[3]] || ""}).</p>`
+      : `<p>Tidak ada titik panas satelit dalam 50 km selama 48 jam terakhir.</p>`;
+  } else {
+    teks = `<p class="lnp-redup">Nyalakan <b>Titik Panas</b> di menu parameter untuk melihat api yang terdeteksi satelit di sekitar sini.</p>`;
+  }
+  return `<details class="lnp-detail lnp-api" ${localStorage.getItem("ln-api") === "1" || (dekat && dekat.length) ? "open" : ""}>
+    <summary>${lnIkon("local_fire_department")} Kebakaran ${f ? `<span class="lnu-chip" style="background:${f.warna};color:${f.tingkat === 1 ? "#1a1400" : "#fff"}">Cuaca ${f.kata}</span>` : ""}</summary>
+    ${f ? `<p>Indeks cuaca kebakaran Fosberg <b>${angka(now.ffwi, 0)}</b> dari 100: potensi api menyala dan menjalar dari cuaca saat ini <b>${f.kata.toLowerCase()}</b>.</p>` : ""}
+    ${teks}
   </details>`;
 }
 
@@ -270,6 +454,10 @@ function lnGambar() {
       </div>
     </details>
 
+    ${lnHtmlUdara(r, now)}
+
+    ${lnHtmlApi(r, now)}
+
     ${lnHtmlTerbang(r, now)}
 
     <details class="lnp-detail lnp-baca">
@@ -285,6 +473,10 @@ function lnGambar() {
         <dd>Indeks panas: suhu udara ditambah efek kelembapan. Di atas 41 °C tubuh mulai sulit mendinginkan diri.</dd>
         <dt>Angin</dt>
         <dd>Dalam knot (1 kt ≈ 1,85 km/jam), arah adalah asal datangnya angin. Panah menunjuk ke mana angin bertiup.</dd>
+        <dt>Kualitas udara (ISPU)</dt>
+        <dd>Baik 0–50 · Sedang 51–100 · Tidak sehat 101–200 · Sangat tidak sehat 201–300 · Berbahaya &gt;300, mengikuti PermenLHK 14/2020. Angka di panel dari konsentrasi per jam, jadi perkiraan, bukan ISPU resmi.</dd>
+        <dt>Cuaca kebakaran (FFWI)</dt>
+        <dd>Indeks Fosberg 0–100 dari suhu, kelembapan, dan angin: rendah &lt;15 · sedang 15–30 · tinggi 30–50 · sangat tinggi 50–70 · ekstrem &gt;70. Ini potensi dari cuaca, bukan api yang sedang terjadi.</dd>
         <dt>Lokasi GPS</dt>
         <dd>Angka diambil dari sel kisi 0,25° (±28 km) yang memuat posisimu, jadi mewakili daerah sekitar, bukan titik persis.</dd>
         <dt>Batasnya</dt>
@@ -310,6 +502,8 @@ function lnGambar() {
   const kini = isi.querySelector(".lnp-jam.kini");
   if (kini) kini.parentElement.scrollLeft = kini.offsetLeft - 60;
   isi.querySelector(".lnp-detail")?.addEventListener("toggle", (e) => localStorage.setItem("ln-detail", e.target.open ? "1" : "0"));
+  isi.querySelector(".lnp-udara")?.addEventListener("toggle", (e) => localStorage.setItem("ln-udara", e.target.open ? "1" : "0"));
+  isi.querySelector(".lnp-api")?.addEventListener("toggle", (e) => localStorage.setItem("ln-api", e.target.open ? "1" : "0"));
   isi.querySelector(".lnp-terbang")?.addEventListener("toggle", (e) => localStorage.setItem("ln-terbang", e.target.open ? "1" : "0"));
   document.getElementById("lnp-simpan")?.addEventListener("click", () => {
     localStorage.setItem(LN_KOTA_KUNCI, r.nama);
@@ -402,8 +596,7 @@ function lnBangunLonceng() {
   t.id = "lnw-tombol";
   t.type = "button";
   t.title = "Peringatan dini 48 jam ke depan";
-  const lnl = document.getElementById("lnl");
-  alat.insertBefore(t, lnl || null);
+  alat.appendChild(t);
   const panel = lnEl("section", "lnw-panel");
   panel.id = "lnw-panel";
   panel.hidden = true;
@@ -411,7 +604,11 @@ function lnBangunLonceng() {
   t.addEventListener("click", () => {
     panel.hidden = !panel.hidden;
     t.classList.toggle("buka", !panel.hidden);
-    if (!panel.hidden) lnGambarLonceng();
+    if (!panel.hidden) {
+      lnGambarLonceng();
+      document.getElementById("lnm-panel")?.setAttribute("hidden", "");
+      document.getElementById("lnm-tombol")?.classList.remove("buka");
+    }
   });
 }
 
@@ -569,8 +766,8 @@ function lnKlikPeta(e) {
 
 async function lnMulaiPrakiraan() {
   lnBangunPanel();
-  lnBangunLapisan();
   lnBangunLonceng();
+  lnBangunMenu();
   if (typeof map !== "undefined") map.on("click", lnKlikPeta);
   try {
     lnTitik = await lnAmbilTitik();
@@ -594,6 +791,7 @@ async function lnMulaiPrakiraan() {
   }
   lnPasangPenandaPeringatan();
   lnCekAlarm();
+  if (localStorage.getItem("ln-panas") === "1") lnSetelPanas(true);
   // Jam "sekarang" bergeser, gambar ulang dan periksa alarm tiap 10 menit.
   setInterval(() => { lnSemuaPeringatan = null; lnGambar(); lnPasangPenandaPeringatan(); lnCekAlarm(); }, 600000);
 }

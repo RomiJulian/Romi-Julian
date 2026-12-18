@@ -112,7 +112,102 @@ const PARAMETER = {
     rinci: "HGT pada level cloud ceiling, meter dikali 3,28 menjadi kaki. Di bawah 3000 kaki MVFR, di bawah 1000 kaki IFR, di bawah 500 kaki LIFR. Nilai sangat tinggi berarti langit tidak tertutup.",
     statistik: "Plafon tertinggi",
   },
+  pm25_surface: {
+    nama: "PM2.5", ikon: "blur_on", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Partikel halus di bawah 2,5 mikron, masuk sampai paru paru. Polutan utama asap kebakaran.",
+    rinci: "Prakiraan komposisi atmosfer CAMS (Copernicus/ECMWF) lewat Open-Meteo, kisi 1 derajat dihaluskan ke peta. Kategori ISPU: Baik sampai 15,5, Sedang sampai 55,4, Tidak sehat sampai 150,4, Sangat tidak sehat sampai 250,4, di atasnya Berbahaya.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  pm10_surface: {
+    nama: "PM10", ikon: "grain", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Partikel kasar di bawah 10 mikron: debu, asap, abu.",
+    rinci: "CAMS lewat Open-Meteo. Kategori ISPU: Baik sampai 50, Sedang sampai 150, Tidak sehat sampai 350, Sangat tidak sehat sampai 420, di atasnya Berbahaya.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  so2_surface: {
+    nama: "SO\u2082", ikon: "factory", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Sulfur dioksida dari PLTU batu bara, smelter, kapal, dan gunung api.",
+    rinci: "CAMS lewat Open-Meteo. Batas ISPU 52 Baik, 180 Sedang, 400 Tidak sehat, 800 Sangat tidak sehat. Lonjakan setempat sering datang dari letusan gunung api.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  co_surface: {
+    nama: "CO", ikon: "local_fire_department", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Karbon monoksida dari pembakaran tidak sempurna, kendaraan dan kebakaran lahan.",
+    rinci: "CAMS lewat Open-Meteo. Batas ISPU 4000 Baik, 8000 Sedang, 15000 Tidak sehat. Nilai yang naik jauh di atas latar biasanya tanda asap kebakaran.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  no2_surface: {
+    nama: "NO\u2082", ikon: "directions_car", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Nitrogen dioksida dari kendaraan bermotor dan industri, tinggi di kota besar.",
+    rinci: "CAMS lewat Open-Meteo. Batas ISPU 80 Baik, 200 Sedang, 1130 Tidak sehat.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  o3_surface: {
+    nama: "O\u2083", ikon: "wb_sunny", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Ozon permukaan, terbentuk dari polutan lain di bawah sinar matahari, puncak siang hari.",
+    rinci: "CAMS lewat Open-Meteo. Batas ISPU 120 Baik, 235 Sedang, 400 Tidak sehat, 800 Sangat tidak sehat.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  co2_surface: {
+    nama: "CO\u2082", ikon: "co2", satuan: "ppm",
+    ringkas: "Karbon dioksida, gas rumah kaca utama. Latar global sekitar 425 ppm.",
+    rinci: "CAMS lewat Open-Meteo. CO2 di udara luar tidak berbahaya bagi kesehatan pada kadar ini, jadi skalanya dibaca relatif terhadap latar global: makin merah makin tinggi emisi di sekitarnya.",
+    statistik: "Kadar tertinggi",
+  },
+  hcho_surface: {
+    nama: "VOC (HCHO)", ikon: "science", satuan: "\u00b5g/m\u00b3",
+    ringkas: "Formaldehida, penanda senyawa organik mudah menguap (VOC) dari vegetasi, asap, dan industri.",
+    rinci: "CAMS global tidak memberi VOC total. Formaldehida (HCHO) dipakai sebagai penanda, sebab ia hasil oksidasi hampir semua VOC dan juga keluar langsung dari asap kebakaran.",
+    statistik: "Konsentrasi tertinggi",
+  },
+  fire_weather: {
+    nama: "Cuaca Kebakaran", ikon: "local_fire_department", satuan: "FFWI",
+    ringkas: "Indeks cuaca kebakaran Fosberg: seberapa mendukung cuaca untuk api menyala dan menjalar.",
+    rinci: "Fosberg Fire Weather Index 0 sampai 100, dihitung dari suhu, kelembapan, dan angin GFS, hanya di daratan. Di bawah 15 rendah, 15 sampai 30 sedang, 30 sampai 50 tinggi, 50 sampai 70 sangat tinggi, di atas 70 ekstrem. Ini potensi dari cuaca, bukan api yang sedang terjadi. Api yang terdeteksi satelit ada di lapisan Titik Panas.",
+    statistik: "Indeks tertinggi",
+  },
 };
+
+/* Deret kualitas udara di titik.json, urutan tampil di panel. */
+const LN_UDARA = ["pm25", "pm10", "so2", "co", "no2", "o3", "co2", "hcho"];
+const LN_UDARA_NAMA = { pm25: "PM2.5", pm10: "PM10", so2: "SO\u2082", co: "CO", no2: "NO\u2082", o3: "O\u2083", co2: "CO\u2082", hcho: "VOC (HCHO)" };
+/* Kategori indeks cuaca kebakaran Fosberg. */
+function lnKategoriFfwi(x) {
+  if (x == null) return null;
+  if (x < 15) return { kata: "Rendah", warna: "#16a34a", tingkat: 0 };
+  if (x < 30) return { kata: "Sedang", warna: "#facc15", tingkat: 1 };
+  if (x < 50) return { kata: "Tinggi", warna: "#f97316", tingkat: 2 };
+  if (x < 70) return { kata: "Sangat tinggi", warna: "#dc2626", tingkat: 3 };
+  return { kata: "Ekstrem", warna: "#7e22ce", tingkat: 4 };
+}
+
+/* Kategori ISPU (PermenLHK 14/2020) dari konsentrasi. Batas per polutan
+   dalam \u00b5g/m\u00b3, indeksnya 50, 100, 200, 300. Dipakai panel kota. */
+const LN_ISPU_BATAS = {
+  pm25: [15.5, 55.4, 150.4, 250.4, 500],
+  pm10: [50, 150, 350, 420, 500],
+  so2: [52, 180, 400, 800, 1200],
+  co: [4000, 8000, 15000, 30000, 45000],
+  no2: [80, 200, 1130, 2260, 3000],
+  o3: [120, 235, 400, 800, 1000],
+};
+const LN_ISPU_KATA = [
+  { kata: "Baik", warna: "#22c55e", saran: "Udara bersih, aman untuk kegiatan di luar." },
+  { kata: "Sedang", warna: "#3b82f6", saran: "Masih dapat diterima. Orang yang sangat sensitif sebaiknya mengurangi kegiatan berat di luar." },
+  { kata: "Tidak sehat", warna: "#facc15", saran: "Kelompok sensitif (anak, lansia, penderita asma dan jantung) kurangi kegiatan di luar dan pakai masker." },
+  { kata: "Sangat tidak sehat", warna: "#dc2626", saran: "Semua orang kurangi kegiatan di luar, pakai masker N95, tutup jendela." },
+  { kata: "Berbahaya", warna: "#3b0764", saran: "Hindari keluar rumah. Ikuti arahan pemerintah daerah." },
+];
+function lnIspu(nama, c) {
+  const b = LN_ISPU_BATAS[nama];
+  if (!b || c == null) return null;
+  const ib = [0, 50, 100, 200, 300, 500];
+  let k = 0;
+  while (k < b.length - 1 && c > b[k]) k++;
+  const bawah = k ? b[k - 1] : 0;
+  const indeks = Math.round(ib[k] + ((ib[k + 1] - ib[k]) * (Math.min(c, b[k]) - bawah)) / (b[k] - bawah));
+  return { indeks, tingkat: Math.min(4, k), ...LN_ISPU_KATA[Math.min(4, k)] };
+}
 
 const MENU = [
   { href: "index.html", label: "Beranda", ikon: "home", kunci: "beranda" },
@@ -336,7 +431,9 @@ function lnRingkasDeret(nama, lat, lon, times, ambil, icao = "") {
     const dt = k < times.length - 1 ? jamKe[k + 1] - jamKe[k] : (k ? jamKe[k] - jamKe[k - 1] : 1);
     return { k, iso, lok, jam, malam, dt, t: T[k], r: R[k], w: W[k], d: D[k], h: H[k], c: C[k], p: P[k], cape: K[k],
              g: G[k], v: V[k], ceil: L[k], terasa: lnTerasa(T[k], H[k]), kondisi: lnKondisi(R[k], C[k], K[k], malam),
-             terbang: lnKategoriTerbang(V[k], L[k]) };
+             terbang: lnKategoriTerbang(V[k], L[k]),
+             udara: LN_UDARA.reduce((o, v) => { const a = ambil(v); o[v] = a ? a[k] : null; return o; }, {}),
+             ffwi: (ambil("ffwi") || kosong)[k] };
   });
   const hari = [];
   for (const l of langkah) {

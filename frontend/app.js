@@ -395,6 +395,53 @@ const LEGENDS = {
     cells: [["0", "#c026d3", 1], ["500", "#e42320", 1], ["1000", "#f5a91e", 0],
             ["3000", "#38bdf8", 0], ["10000+", "transparent", 0]],
   },
+  // --- Kualitas udara CAMS, batas mengikuti ISPU. Sama dengan render.py. ---
+  pm25_surface: {
+    head: "PM2.5, \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["15,5", "#22c55e", 0], ["55,4", "#3b82f6", 1],
+            ["150,4", "#facc15", 0], ["250,4", "#dc2626", 1], ["500", "#3b0764", 1]],
+  },
+  pm10_surface: {
+    head: "PM10, \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["50", "#22c55e", 0], ["150", "#3b82f6", 1],
+            ["350", "#facc15", 0], ["420", "#dc2626", 1], ["600", "#3b0764", 1]],
+  },
+  so2_surface: {
+    head: "SO2, \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["20", "#22c55e", 0], ["52", "#3b82f6", 1],
+            ["180", "#facc15", 0], ["400", "#dc2626", 1], ["800", "#3b0764", 1]],
+  },
+  co_surface: {
+    head: "CO, \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["300", "#22c55e", 0], ["1000", "#3b82f6", 1],
+            ["4000", "#facc15", 0], ["8000", "#dc2626", 1], ["15000", "#3b0764", 1]],
+  },
+  no2_surface: {
+    head: "NO2, \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["10", "#22c55e", 0], ["40", "#3b82f6", 1],
+            ["80", "#facc15", 0], ["200", "#dc2626", 1], ["400", "#3b0764", 1]],
+  },
+  o3_surface: {
+    head: "O3, \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["60", "#22c55e", 0], ["120", "#3b82f6", 1],
+            ["235", "#facc15", 0], ["400", "#dc2626", 1], ["800", "#3b0764", 1]],
+  },
+  co2_surface: {
+    head: "CO2, ppm",
+    cells: [["410", "#3b82f6", 1], ["425", "#14b8a6", 0], ["440", "#facc15", 0],
+            ["460", "#f97316", 0], ["490", "#dc2626", 1], ["530", "#7e22ce", 1]],
+  },
+  hcho_surface: {
+    head: "VOC (HCHO), \u00b5g/m\u00b3",
+    cells: [["0", "#22c55e", 0], ["2", "#14b8a6", 0], ["5", "#facc15", 0],
+            ["10", "#f97316", 0], ["20", "#dc2626", 1], ["40", "#7e22ce", 1]],
+  },
+  // --- Kebakaran ---
+  fire_weather: {
+    head: "Indeks cuaca kebakaran (FFWI)",
+    cells: [["0", "#16a34a", 0], ["15", "#16a34a", 0], ["30", "#facc15", 0],
+            ["50", "#f97316", 0], ["70", "#dc2626", 1], ["100", "#7e22ce", 1]],
+  },
   // --- Level stratosfer 70 hPa ---
 };
 
@@ -428,6 +475,9 @@ const LAYER_THEME = {
   temp_surface: _temaWaktu, humidity_surface: _temaWaktu, cloud_surface: _temaWaktu, pressure_surface: _temaWaktu,
   storm_potential: _temaWaktu, cin_surface: _temaWaktu,
   gust_surface: _temaWaktu, visibility_surface: _temaWaktu, ceiling_surface: _temaWaktu,
+  pm25_surface: _temaWaktu, pm10_surface: _temaWaktu, so2_surface: _temaWaktu, co_surface: _temaWaktu,
+  no2_surface: _temaWaktu, o3_surface: _temaWaktu, co2_surface: _temaWaktu, hcho_surface: _temaWaktu,
+  fire_weather: _temaWaktu,
 };
 
 // Override warna border batas administrasi per-layer (selain default tema).

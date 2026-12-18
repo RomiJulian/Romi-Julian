@@ -84,6 +84,16 @@ TITIK_VAR = {
     "gust_surface": "gust",
     "visibility_surface": "vis",
     "ceiling_surface": "ceil",
+    # Kualitas udara dan kebakaran, lihat bagian di bawah LAYERS.
+    "pm25_surface": "pm25",
+    "pm10_surface": "pm10",
+    "so2_surface": "so2",
+    "co_surface": "co",
+    "no2_surface": "no2",
+    "o3_surface": "o3",
+    "co2_surface": "co2",
+    "hcho_surface": "hcho",
+    "fire_weather": "ffwi",
 }
 
 # Bandara yang ikut disampel untuk informasi penerbangan, kode ICAO dan letak.
@@ -207,3 +217,57 @@ LAYERS = {
         "units": "J/kg",
     },
 }
+
+
+# ===========================================================================
+#  KUALITAS UDARA, dari CAMS Copernicus lewat Open-Meteo
+# ===========================================================================
+# GFS tidak membawa polutan. Prakiraan komposisi atmosfer global CAMS (ECMWF)
+# diambil dari Open-Meteo, gratis tanpa kunci API. Open-Meteo menjawab per
+# titik, jadi yang diminta kisi titik KISI_UDARA_LANGKAH derajat di dalam
+# KOTAK_UDARA, lalu dihaluskan bilinear ke kisi GFS 0,25 derajat supaya
+# gambarnya duduk di bounds yang sama dengan lapisan lain. Di luar kotak
+# kosong (tembus pandang). 1 derajat x kotak ini = 980 titik per run, jauh di
+# bawah batas harian Open-Meteo walau dijalankan empat kali sehari.
+OPEN_METEO_UDARA = "https://air-quality-api.open-meteo.com/v1/air-quality"
+KOTAK_UDARA = (94.0, -12.0, 142.0, 7.0)      # barat, selatan, timur, utara
+KISI_UDARA_LANGKAH = 1.0
+UDARA_PER_PERMINTAAN = 100                   # titik per permintaan
+JEDA_UDARA = 1.0                             # detik antar permintaan
+
+# Lapisan bersumber CAMS. om_var nama variabel di Open-Meteo.
+LAYERS_UDARA = {
+    "pm25_surface": {"om_var": "pm2_5", "units": "\u00b5g/m\u00b3"},
+    "pm10_surface": {"om_var": "pm10", "units": "\u00b5g/m\u00b3"},
+    "so2_surface":  {"om_var": "sulphur_dioxide", "units": "\u00b5g/m\u00b3"},
+    "co_surface":   {"om_var": "carbon_monoxide", "units": "\u00b5g/m\u00b3"},
+    "no2_surface":  {"om_var": "nitrogen_dioxide", "units": "\u00b5g/m\u00b3"},
+    "o3_surface":   {"om_var": "ozone", "units": "\u00b5g/m\u00b3"},
+    "co2_surface":  {"om_var": "carbon_dioxide", "units": "ppm"},
+    # VOC: CAMS global tidak memberi VOC total. Formaldehida (HCHO) dipakai
+    # sebagai penanda VOC, ia hasil oksidasi VOC dan juga keluar dari asap.
+    "hcho_surface": {"om_var": "formaldehyde", "units": "\u00b5g/m\u00b3"},
+}
+for _k, _v in LAYERS_UDARA.items():
+    LAYERS[_k] = {"kind": "scalar", "sumber": "cams", "level_label": "surface", **_v}
+
+# ===========================================================================
+#  KEBAKARAN
+# ===========================================================================
+# Indeks cuaca kebakaran Fosberg (FFWI), 0 sampai 100, dihitung dari suhu,
+# kelembapan, dan angin GFS yang sudah diunduh, hanya di daratan (LAND GFS).
+LAYERS["fire_weather"] = {"kind": "scalar", "sumber": "turunan", "level_label": "surface",
+                          "units": "FFWI"}
+
+# Titik panas satelit NASA FIRMS, berkas CSV publik 48 jam tanpa kunci.
+# Ditulis ke titik_panas.json, bukan ke catalog.json, sebab ini titik
+# pengamatan, bukan kisi prakiraan.
+FIRMS_DASAR = "https://firms.modaps.eosdis.nasa.gov/data/active_fire"
+FIRMS_BERKAS = [
+    "suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_SouthEast_Asia_48h.csv",
+    "noaa-20-viirs-c2/csv/J1_VIIRS_C2_SouthEast_Asia_48h.csv",
+    "noaa-21-viirs-c2/csv/J2_VIIRS_C2_SouthEast_Asia_48h.csv",
+    "modis-c6.1/csv/MODIS_C6_1_SouthEast_Asia_48h.csv",
+]
+KOTAK_TITIK_PANAS = (90.0, -15.0, 145.0, 10.0)
+

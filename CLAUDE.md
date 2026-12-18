@@ -15,12 +15,13 @@ backend/pipeline/config.py   semua yang bisa disetel, domain, langkah, parameter
 backend/pipeline/unduh.py    Zona 1, mengambil GRIB dari NOMADS
 backend/pipeline/render.py   Zona 2, GRIB jadi gambar, palet ada di sini
 backend/pipeline/run.py      penjalan, menulis catalog.json
+backend/pipeline/udara.py    polutan CAMS (Open-Meteo), indeks kebakaran, titik panas FIRMS
 frontend/index.html          Beranda, ringkasan data dan kartu parameter
 frontend/peta.html           kerangka antarmuka peta
 frontend/data.html           dasbor pembaca: ringkasan, peringatan, kota, bandara, parameter
 frontend/data.js             isi dasbor Data, dibaca dari titik.json dan catalog.json
 frontend/akun.html           profil pemilik dan parameter favorit
-frontend/prakiraan.js        panel prakiraan kota dan daftar parameter kanan di peta
+frontend/prakiraan.js        panel prakiraan kota, menu parameter, lonceng, titik panas
 frontend/situs.js            nama situs, menu kanan atas, keterangan parameter
 frontend/situs.css           gaya Beranda, Data, Akun, dan menu
 frontend/app.js              peta, panel, slider, legenda
@@ -152,6 +153,11 @@ empat kali sehari, 00, 06, 12, dan 18 UTC, dan berkasnya baru lengkap sekitar
 lima jam sesudahnya. Meminta run yang belum terbit dijawab bukan GRIB, dan
 `unduh.py` melempar galat yang menyebut run serta langkah mana.
 
+Selain NOMADS ada dua sumber lain, keduanya publik tanpa kunci: Open-Meteo
+(`air-quality-api.open-meteo.com`, polutan CAMS) dan NASA FIRMS
+(`firms.modaps.eosdis.nasa.gov`, titik panas). Lihat bagian Kualitas udara
+dan kebakaran.
+
 Tidak ada kunci API dan tidak ada sandi di mana pun di repo ini. Kalau sebuah
 perubahan tampak menuntutnya, berhenti dan tanyakan dulu.
 
@@ -217,6 +223,43 @@ Tiga lapisan, `gust_surface` (GUST, knot), `visibility_surface` (VIS, km),
 plafon" dengan sekitar 65617 kaki, jadi nilai di atas 30000 kaki dibaca
 "tanpa plafon". Kategori VFR, MVFR, IFR, LIFR mengikuti FAA di
 `lnKategoriTerbang()`.
+
+## Kualitas udara dan kebakaran
+
+GFS tidak membawa polutan. `udara.py` mengambil prakiraan CAMS dari
+Open-Meteo sebagai kisi titik 1 derajat di `KOTAK_UDARA`, lalu
+`ke_kisi_gfs()` menghaluskannya bilinear ke kisi GFS 0,25 derajat, supaya
+gambarnya memakai `bounds` katalog yang sama. Di luar kotak NaN, jadi tembus
+pandang. Lapisannya di `LAYERS_UDARA` (config), ditandai `"sumber": "cams"`,
+dan `main()` melewatinya di putaran GFS lalu mengolahnya sesudahnya lewat
+`olah_udara()`. Hanya langkah GFS yang jamnya ada di data CAMS yang dibuat
+bingkainya, jadi polutan berhenti sekitar 4 sampai 5 hari. VOC diwakili
+formaldehida (HCHO), sebab CAMS global tidak memberi VOC total. Panel kota
+menghitung ISPU (PermenLHK 14/2020) dengan `lnIspu()` di `situs.js`.
+
+`fire_weather` adalah indeks cuaca kebakaran Fosberg (FFWI), `"sumber":
+"turunan"`, dihitung dari array suhu, kelembapan, dan angin GFS yang disimpan
+selagi diolah (`BAHAN_FFWI`, kunci sementara `_nilai`), lalu laut dikosongkan
+memakai LAND GFS f000.
+
+Titik panas NASA FIRMS (VIIRS SNPP, NOAA-20, NOAA-21, dan MODIS, 48 jam,
+wilayah SouthEast_Asia) ditulis ke `titik_panas.json`, BUKAN ke catalog.json,
+sebab itu titik pengamatan. Peta menggambarnya sebagai lapisan titik yang
+dinyalakan dari menu, terpisah dari lapisan kisi.
+
+Kegagalan Open-Meteo atau FIRMS hanya dilaporkan lalu dilewati, tidak boleh
+menjatuhkan prakiraan cuaca. Batas gratis Open-Meteo 10.000 panggilan sehari,
+dan satu run memakai 980 titik, jadi jangan merapatkan `KISI_UDARA_LANGKAH`
+tanpa menghitung ulang.
+
+## Menu parameter dan panel
+
+Semua parameter dipilih dari menu berkelompok (`lnBangunMenu()` di
+`prakiraan.js`), tombol kanan atas atau badge "Parameter" di kiri atas.
+Menu hanya mengklik tombol `.layer-btn` asli di `peta.html`, jadi parameter
+baru wajib punya tombol itu dan juga wajib dimasukkan ke salah satu grup
+`LN_MENU`, kalau tidak dia tidak bisa dipilih. Panel kiri bisa diperkecil
+jadi satu baris, pilihannya diingat di localStorage `ln-panel-lipat`.
 
 ## Legenda
 

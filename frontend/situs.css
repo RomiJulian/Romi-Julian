@@ -939,3 +939,128 @@ html.ln-terkunci body > :not(#ln-gerbang) { visibility: hidden; }
 @media (max-width: 900px) {
   .dt-bilah { background: var(--ln-bg); box-shadow: 0 10px 14px -6px var(--ln-bg); }
 }
+
+/* =====================================================================
+   REVISI 18 DES SORE: menu parameter, panel bisa diperkecil, kualitas
+   udara, kebakaran. Daftar kanan lama (.lnl) tidak dibangun lagi.
+   ===================================================================== */
+/* Panel kiri terlipat di semua ukuran layar: tinggal kotak cari dan satu
+   baris ringkas. Klik barisnya atau tombol panah untuk membuka. */
+.lnp-lipat { display: grid !important; place-items: center; flex: 0 0 auto; width: 42px; }
+.lnp-lipat:hover { background: rgba(255,255,255,.16); }
+.lnp.lnp--lipat .lnp-isi > :not(.lnp-kepala):not(.lnp-kini) { display: none; }
+.lnp.lnp--lipat .lnp-isi { padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; max-height: none; overflow: hidden; }
+.lnp.lnp--lipat .lnp-kepala { margin: 0; min-width: 0; }
+.lnp.lnp--lipat .lnp-kepala > div { min-width: 0; }
+.lnp.lnp--lipat .lnp-kini { margin: 0; gap: 8px; padding: 0; border: 0; background: none; }
+.lnp.lnp--lipat .lnp-kini-suhu { font-size: 30px; }
+.lnp.lnp--lipat .lnp-kini-ket > :not(.lnp-kini-kondisi) { display: none; }
+.lnp.lnp--lipat .lnp-nama { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lnp.lnp--lipat .lnp-simpan, .lnp.lnp--lipat .lnp-jenis, .lnp.lnp--lipat .lnp-dekat { display: none; }
+.lnp.lnp--lipat .lnp-isi:hover { background: rgba(255,255,255,.04); }
+
+/* Tombol menu parameter, kanan atas di atas lonceng. */
+.lnl { display: none !important; }
+.lnm-tombol {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  border: 0; border-radius: 999px; padding: 6px 12px 6px 8px; cursor: pointer; max-width: 260px;
+  background: rgba(14,18,26,.88); color: #fff; font: 500 13px "Geologica", sans-serif;
+  box-shadow: 0 2px 10px rgba(0,0,0,.35);
+}
+.lnm-tombol > .material-symbols-outlined:first-child { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #5DEBD7; color: #06221e; font-size: 19px; }
+.lnm-tombol b { font-weight: 400; color: #5DEBD7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lnm-panah { font-size: 18px; transition: transform .2s; }
+.lnm-tombol.buka { background: #5DEBD7; color: #06221e; }
+.lnm-tombol.buka b { color: #06221e; }
+.lnm-tombol.buka > .material-symbols-outlined:first-child { background: #06221e; color: #5DEBD7; }
+.lnm-tombol.buka .lnm-panah { transform: rotate(180deg); }
+.par-badge { cursor: pointer; }
+
+.lnm-panel {
+  position: absolute; z-index: 48; right: 20px; top: 212px; width: 440px; max-height: calc(100% - 330px);
+  display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
+  background: rgba(14,18,26,.95); color: #e8edf3; border: 1px solid rgba(255,255,255,.08); border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.45); font-family: "Geologica", sans-serif;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: lnm-muncul .18s ease-out;
+}
+@keyframes lnm-muncul { from { opacity: 0; transform: translateY(-6px); } }
+.lnm-panel[hidden] { display: none; }
+.lnm-panel header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.lnm-panel header b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.lnm-cari { flex: 1; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px; background: rgba(255,255,255,.07); color: #8b97a8; }
+.lnm-cari .material-symbols-outlined { font-size: 17px; }
+.lnm-cari input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #fff; font: 400 13px "Geologica", sans-serif; }
+.lnm-tutup { border: 0; background: none; color: #cbd5e1; cursor: pointer; }
+.lnm-isi { overflow-y: auto; padding: 6px 14px 14px; scrollbar-width: thin; }
+.lnm-grup { margin-top: 10px; }
+.lnm-grup[hidden] { display: none; }
+.lnm-grup h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8b97a8; }
+.lnm-grup h3 .material-symbols-outlined { font-size: 16px; color: #5DEBD7; }
+.lnm-kisi { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lnm-item {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.06); border-radius: 12px; background: rgba(255,255,255,.03); color: inherit; font-family: inherit;
+  transition: background .15s, border-color .15s;
+}
+.lnm-item[hidden] { display: none; }
+.lnm-item:hover { background: rgba(255,255,255,.08); }
+.lnm-item.aktif { border-color: #5DEBD7; background: rgba(93,235,215,.12); }
+.lnm-item.redup { opacity: .38; cursor: not-allowed; }
+.lnm-item.redup::after { content: "belum ada data"; position: absolute; right: 8px; bottom: 4px; font-size: 9px; color: #8b97a8; }
+.lnm-bulat { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
+.lnm-bulat .material-symbols-outlined { font-size: 19px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.lnm-teks { min-width: 0; display: flex; flex-direction: column; }
+.lnm-teks b { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lnm-teks small { font-size: 10.5px; color: #8b97a8; }
+.lnm-saklar { margin-left: auto; flex: 0 0 auto; width: 30px; height: 18px; border-radius: 999px; background: rgba(255,255,255,.18); position: relative; transition: background .15s; }
+.lnm-saklar::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.lnm-item--panas.aktif .lnm-saklar { background: #f97316; }
+.lnm-item--panas.aktif .lnm-saklar::after { transform: translateX(12px); }
+.lnm-item--panas.aktif { border-color: #f97316; background: rgba(249,115,22,.12); }
+.lnm-catatan { margin: 6px 2px 0; font-size: 11px; line-height: 1.5; color: #6b7686; }
+
+/* Kotak keterangan titik panas, kiri bawah di atas slider. */
+.lnh-kotak {
+  position: absolute; z-index: 46; left: 50%; transform: translateX(-50%); bottom: 112px; pointer-events: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; max-width: min(620px, calc(100% - 24px));
+  padding: 10px 40px 10px 14px; border-radius: 14px; background: rgba(14,18,26,.9); color: #e8edf3;
+  font: 400 12px "Geologica", sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.lnh-kotak b { display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; }
+.lnh-kotak b .material-symbols-outlined { color: #f97316; font-size: 18px; }
+.lnh-kotak span { display: inline-flex; align-items: center; gap: 5px; color: #cbd5e1; }
+.lnh-kotak i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #1c0a00; }
+.lnh-kotak small { flex-basis: 100%; color: #8b97a8; font-size: 10.5px; }
+.lnh-kotak button { position: absolute; right: 8px; top: 8px; border: 0; background: none; color: #cbd5e1; cursor: pointer; }
+
+/* Kualitas udara dan kebakaran di panel. */
+.lnu-chip { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; color: #fff; white-space: nowrap; }
+.lnu-kisi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.lnu-kisi div { background: rgba(255,255,255,.05); border-radius: 10px; padding: 7px 8px; }
+.lnu-kisi small { display: block; font-size: 10px; color: #8b97a8; }
+.lnu-kisi b { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; margin: 2px 0 1px; }
+.lnu-kisi b i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.lnp-udara p, .lnp-api p { font-size: 12px; line-height: 1.55; margin: 6px 0; }
+
+@media (max-width: 900px) {
+  .lnm-label { display: none; }
+  .lnm-tombol { max-width: 200px; }
+}
+@media (max-width: 640px) {
+  .lnm-panel { left: 8px; right: 8px; width: auto; top: auto; bottom: 150px; max-height: 62vh; }
+  .alat .lnm-tombol { position: fixed; right: 8px; bottom: 250px; margin: 0; }
+  .lnm-kisi { grid-template-columns: 1fr 1fr; }
+  .lnu-kisi { grid-template-columns: repeat(4, 1fr); }
+  .lnh-kotak { bottom: 150px; }
+}
+/* Menu dan lonceng bertumpuk di kanan atas, panelnya mulai di bawah keduanya. */
+.lnm-panel, .lnw-panel { top: 276px; max-height: calc(100% - 400px); }
+@media (max-width: 640px) { .lnm-panel { top: auto; } }
+.lnm-kisi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lnm-panel header { min-width: 0; }
+@media (max-width: 640px) {
+  .lnm-panel header b { font-size: 0; gap: 0; }
+  .lnm-panel header b .material-symbols-outlined { font-size: 20px; }
+  .lnm-item { padding: 7px 8px; gap: 8px; }
+  .lnm-bulat { width: 30px; height: 30px; }
+}

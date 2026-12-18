@@ -15,10 +15,14 @@ import json
 
 import numpy as np
 
-from .config import (BANDARA_FILE, FORECAST_STEPS, KOTAK_GPS, LAYERS, OUTPUT_DIR, RAW_DIR,
-                     TEMPAT_FILE, TITIK_VAR)
-from .render import baca_skalar, olah_angin, olah_skalar, tulis_bingkai_skalar
+from .config import (BANDARA_FILE, FORECAST_STEPS, KOTAK_GPS, LAYERS, LAYERS_UDARA, OUTPUT_DIR,
+                     RAW_DIR, TEMPAT_FILE, TITIK_VAR)
+from .render import baca_skalar, olah_angin, olah_array, olah_skalar, tulis_bingkai_skalar
+from .udara import ambil_udara, ffwi, ke_kisi_gfs, pudar_tepi, tulis_titik_panas
 from .unduh import run_terbaru, unduh_grib
+
+# Lapisan GFS yang array-nya disimpan untuk indeks cuaca kebakaran.
+BAHAN_FFWI = ("temp_surface", "humidity_surface", "wind_surface")
 
 
 def nama_variabel(lapisan: dict) -> list[str]:
@@ -39,8 +43,13 @@ def bersihkan(kunci: str) -> None:
 
 
 def olah_lapisan_biasa(kunci: str, run: dt.datetime, langkah: list[int],
-                       tempat: list[dict] | None = None) -> list[dict]:
-    """Unduh dan olah seluruh langkah prakiraan untuk satu lapisan."""
+                       tempat: list[dict] | None = None,
+                       simpan: dict | None = None) -> list[dict]:
+    """Unduh dan olah seluruh langkah prakiraan untuk satu lapisan.
+
+    Kalau simpan diberikan, array nilai tiap langkah ditaruh di simpan[fstep]
+    untuk lapisan turunan, lalu dibuang dari keterangan bingkai.
+    """
     lapisan = LAYERS[kunci]
     nama_titik = TITIK_VAR.get(kunci)
     if not nama_titik:
@@ -51,11 +60,11 @@ def olah_lapisan_biasa(kunci: str, run: dt.datetime, langkah: list[int],
             grib = unduh_grib(run, fstep, lapisan["grib_level"], nama_variabel(lapisan))
             if lapisan["kind"] == "vector":
                 ket = olah_angin(grib, kunci, run, fstep, tempat=tempat,
-                                 kotak=KOTAK_GPS if tempat else None)
+                                 kotak=KOTAK_GPS if tempat else None, simpan=simpan is not None)
                 angka = f"maksimum {ket['speed_knots_max']} knot"
             else:
                 ket = olah_skalar(grib, kunci, run, fstep, tempat=tempat, nama_titik=nama_titik,
-                                  kotak=KOTAK_GPS if tempat else None)
+                                  kotak=KOTAK_GPS if tempat else None, simpan=simpan is not None)
                 angka = f"maksimum {ket['value_max']} {ket['units']}"
             grib.unlink(missing_ok=True)
         except Exception as e:
@@ -63,8 +72,75 @@ def olah_lapisan_biasa(kunci: str, run: dt.datetime, langkah: list[int],
             # Yang paling sering terjadi, satu langkah belum terbit di NOMADS.
             print(f"  ! lewati f{fstep:03d}: {e}")
             continue
+        if "_nilai" in ket:
+            simpan[fstep] = ket.pop("_nilai")
         hasil.append(ket)
         print(f"  f{fstep:03d}  {ket['valid_time']}  {angka}")
+    return hasil
+
+
+def kisi_gfs(per_lapisan: dict[str, list[dict]]) -> dict | None:
+    """Kisi GFS dari bingkai mana pun yang sudah jadi, untuk lapisan non-GRIB."""
+    for bingkai in per_lapisan.values():
+        for m in bingkai:
+            if m.get("bounds") and m.get("width"):
+                w, s, e, n = m["bounds"]
+                return {"west": w, "south": s, "east": e, "north": n,
+                        "width": m["width"], "height": m["height"]}
+    return None
+
+
+def olah_ffwi(run: dt.datetime, bahan: dict[str, dict], tempat: list[dict]) -> list[dict]:
+    """Indeks cuaca kebakaran Fosberg di daratan, satu bingkai per langkah GFS."""
+    try:
+        grib = unduh_grib(run, 0, "surface", ["LAND"])
+        darat, _ = baca_skalar(grib)
+        grib.unlink(missing_ok=True)
+    except Exception as e:
+        print(f"  ! topeng daratan gagal ({e}), lapisan dilewati")
+        return []
+    laut = ~(darat >= 0.5)
+    hasil = []
+    for fstep in sorted(set(bahan["temp_surface"]) & set(bahan["humidity_surface"]) & set(bahan["wind_surface"])):
+        (t, kisi), (h, _), (w, _) = (bahan[k][fstep] for k in BAHAN_FFWI)
+        if t.shape != darat.shape:
+            continue
+        nilai = ffwi(t, h, w)
+        nilai[laut] = np.nan
+        ket = olah_array(nilai, kisi, "fire_weather", run, fstep, tempat=tempat,
+                         nama_titik=TITIK_VAR.get("fire_weather"), kotak=KOTAK_GPS)
+        hasil.append(ket)
+        print(f"  f{fstep:03d}  {ket['valid_time']}  maksimum {ket['value_max']}")
+    return hasil
+
+
+def olah_udara(run: dt.datetime, kisi: dict, tempat: list[dict]) -> dict[str, list[dict]]:
+    """Polutan CAMS, disejajarkan ke langkah GFS yang datanya ada."""
+    try:
+        waktu, data, lat, lon = ambil_udara()
+    except Exception as e:
+        print(f"  ! Open-Meteo gagal ({e}), lapisan polutan dilewati")
+        return {}
+    pos = {w: i for i, w in enumerate(waktu)}
+    alfa = pudar_tepi(kisi)
+    hasil: dict[str, list[dict]] = {}
+    for kunci in LAYERS_UDARA:
+        bersihkan(kunci)
+        arr = data[LAYERS[kunci]["om_var"]]
+        desimal = 0 if kunci in ("co_surface",) else 2 if kunci == "hcho_surface" else 1
+        bingkai = []
+        for fstep in FORECAST_STEPS:
+            valid = (run + dt.timedelta(hours=fstep)).strftime("%Y-%m-%dT%H:00:00Z")
+            i = pos.get(valid)
+            if i is None or not np.isfinite(arr[i]).any():
+                continue
+            nilai = ke_kisi_gfs(arr[i], lat, lon, kisi)
+            bingkai.append(olah_array(nilai, kisi, kunci, run, fstep, tempat=tempat,
+                                      nama_titik=TITIK_VAR.get(kunci), kotak=KOTAK_GPS, desimal=desimal,
+                                      alfa=alfa))
+        hasil[kunci] = bingkai
+        if bingkai:
+            print(f"  {kunci}: {len(bingkai)} bingkai, puncak {max(b['value_max'] for b in bingkai)} {LAYERS[kunci]['units']}")
     return hasil
 
 
@@ -202,7 +278,10 @@ def tulis_titik(run: dt.datetime, tempat: list[dict], per_lapisan: dict[str, lis
         "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "units": {"temp": "\u00b0C", "rain": "mm/jam", "wind": "knot", "wdir": "derajat",
                   "rh": "%", "cloud": "%", "pres": "hPa", "cape": "J/kg",
-                  "gust": "knot", "vis": "km", "ceil": "ft"},
+                  "gust": "knot", "vis": "km", "ceil": "ft",
+                  "pm25": "\u00b5g/m\u00b3", "pm10": "\u00b5g/m\u00b3", "so2": "\u00b5g/m\u00b3",
+                  "co": "\u00b5g/m\u00b3", "no2": "\u00b5g/m\u00b3", "o3": "\u00b5g/m\u00b3",
+                  "co2": "ppm", "hcho": "\u00b5g/m\u00b3", "ffwi": "indeks"},
         "times": times,
         # Elemen keempat kode ICAO untuk bandara, kosong untuk kota.
         "places": [[t["n"], t["lat"], t["lon"], t.get("icao", "")] for t in tempat],
@@ -217,7 +296,9 @@ def tulis_titik(run: dt.datetime, tempat: list[dict], per_lapisan: dict[str, lis
 # Skala int16 tiap deret di kisi_titik.bin. Nilai disimpan sebagai
 # round(nilai * skala), dan -32768 berarti kosong.
 SKALA_KISI = {"temp": 10, "rain": 10, "wind": 10, "wdir": 1, "rh": 10, "cloud": 10,
-              "pres": 10, "cape": 1, "gust": 10, "vis": 100, "ceil": 0.1}
+              "pres": 10, "cape": 1, "gust": 10, "vis": 100, "ceil": 0.1,
+              "pm25": 10, "pm10": 10, "so2": 10, "co": 1, "no2": 10, "o3": 10,
+              "co2": 10, "hcho": 100, "ffwi": 10}
 
 
 def tulis_kisi_gps(times: list[str], kisi: dict[str, dict[int, np.ndarray]], meta: dict) -> None:
@@ -258,13 +339,31 @@ def main() -> None:
     tempat += [{"n": b["nama"], "lat": b["lat"], "lon": b["lon"], "icao": b["icao"]}
                for b in json.loads(BANDARA_FILE.read_text())]
     per_lapisan: dict[str, list[dict]] = {}
-    for kunci in LAYERS:
+    bahan: dict[str, dict] = {k: {} for k in BAHAN_FFWI}
+    for kunci, lapisan in LAYERS.items():
+        if lapisan.get("sumber"):            # CAMS dan turunan diolah sesudah GFS
+            continue
         print(f"\nLapisan {kunci}")
         bersihkan(kunci)
         if kunci == "rain_accum_surface":
             per_lapisan[kunci] = olah_hujan_harian(kunci, run, langkah_harian(run, FORECAST_STEPS))
         else:
-            per_lapisan[kunci] = olah_lapisan_biasa(kunci, run, FORECAST_STEPS, tempat)
+            per_lapisan[kunci] = olah_lapisan_biasa(kunci, run, FORECAST_STEPS, tempat,
+                                                    simpan=bahan.get(kunci))
+
+    print("\nLapisan fire_weather (indeks cuaca kebakaran Fosberg)")
+    bersihkan("fire_weather")
+    per_lapisan["fire_weather"] = olah_ffwi(run, bahan, tempat)
+    bahan.clear()
+
+    kisi = kisi_gfs(per_lapisan)
+    print("\nPolutan CAMS lewat Open-Meteo")
+    if kisi:
+        per_lapisan.update(olah_udara(run, kisi, tempat))
+
+    print("\nTitik panas NASA FIRMS 48 jam")
+    n = tulis_titik_panas()
+    print(f"  titik_panas.json ditulis, {n} titik" if n >= 0 else "  ! titik panas dilewati")
 
     # Ditulis SEBELUM katalog, sebab tulis_titik membuang kunci _titik dari
     # tiap bingkai, dan kunci itu tidak boleh ikut ke catalog.json.

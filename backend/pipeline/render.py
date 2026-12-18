@@ -212,6 +212,88 @@ PALET_PLAFON = [
     (40000, (0x38, 0xBD, 0xF8,   0)),
 ]
 
+# --- Kualitas udara. Batas warna mengikuti kategori ISPU (PermenLHK 14/2020):
+# hijau Baik, biru Sedang, kuning Tidak Sehat, merah Sangat Tidak Sehat,
+# hitam keunguan Berbahaya. Nilai rendah tetap diberi warna tipis, sebab udara
+# bersih juga informasi. Sel tanpa data tetap tembus pandang lewat NaN.
+PALET_PM25 = [
+    (0,     (0x22, 0xC5, 0x5E,  45)),
+    (15.5,  (0x22, 0xC5, 0x5E, 120)),
+    (55.4,  (0x3B, 0x82, 0xF6, 190)),
+    (150.4, (0xFA, 0xCC, 0x15, 215)),
+    (250.4, (0xDC, 0x26, 0x26, 235)),
+    (500,   (0x3B, 0x07, 0x64, 245)),
+]
+PALET_PM10 = [
+    (0,   (0x22, 0xC5, 0x5E,  45)),
+    (50,  (0x22, 0xC5, 0x5E, 120)),
+    (150, (0x3B, 0x82, 0xF6, 190)),
+    (350, (0xFA, 0xCC, 0x15, 215)),
+    (420, (0xDC, 0x26, 0x26, 235)),
+    (600, (0x3B, 0x07, 0x64, 245)),
+]
+PALET_SO2 = [
+    (0,   (0x22, 0xC5, 0x5E,  60)),
+    (20,  (0x22, 0xC5, 0x5E, 130)),
+    (52,  (0x3B, 0x82, 0xF6, 170)),
+    (180, (0xFA, 0xCC, 0x15, 205)),
+    (400, (0xDC, 0x26, 0x26, 230)),
+    (800, (0x3B, 0x07, 0x64, 245)),
+]
+PALET_CO = [
+    (0,     (0x22, 0xC5, 0x5E,  60)),
+    (300,   (0x22, 0xC5, 0x5E, 120)),
+    (1000,  (0x3B, 0x82, 0xF6, 170)),
+    (4000,  (0xFA, 0xCC, 0x15, 205)),
+    (8000,  (0xDC, 0x26, 0x26, 230)),
+    (15000, (0x3B, 0x07, 0x64, 245)),
+]
+PALET_NO2 = [
+    (0,   (0x22, 0xC5, 0x5E,  50)),
+    (10,  (0x22, 0xC5, 0x5E, 120)),
+    (40,  (0x3B, 0x82, 0xF6, 170)),
+    (80,  (0xFA, 0xCC, 0x15, 205)),
+    (200, (0xDC, 0x26, 0x26, 230)),
+    (400, (0x3B, 0x07, 0x64, 245)),
+]
+PALET_O3 = [
+    (0,   (0x22, 0xC5, 0x5E,  60)),
+    (60,  (0x22, 0xC5, 0x5E, 130)),
+    (120, (0x3B, 0x82, 0xF6, 180)),
+    (235, (0xFA, 0xCC, 0x15, 210)),
+    (400, (0xDC, 0x26, 0x26, 230)),
+    (800, (0x3B, 0x07, 0x64, 245)),
+]
+# CO2 tidak punya ambang kesehatan di udara luar. Skalanya relatif terhadap
+# latar global sekitar 425 ppm, makin merah makin tinggi dari latar.
+PALET_CO2 = [
+    (410, (0x3B, 0x82, 0xF6,  90)),
+    (425, (0x14, 0xB8, 0xA6, 140)),
+    (440, (0xFA, 0xCC, 0x15, 175)),
+    (460, (0xF9, 0x73, 0x16, 205)),
+    (490, (0xDC, 0x26, 0x26, 230)),
+    (530, (0x7E, 0x22, 0xCE, 245)),
+]
+# Formaldehida, penanda VOC.
+PALET_HCHO = [
+    (0,  (0x22, 0xC5, 0x5E,  60)),
+    (2,  (0x14, 0xB8, 0xA6, 120)),
+    (5,  (0xFA, 0xCC, 0x15, 175)),
+    (10, (0xF9, 0x73, 0x16, 205)),
+    (20, (0xDC, 0x26, 0x26, 230)),
+    (40, (0x7E, 0x22, 0xCE, 245)),
+]
+# Indeks cuaca kebakaran Fosberg, 0 sampai 100. 15 / 30 / 50 / 70 batas
+# Rendah, Sedang, Tinggi, Sangat tinggi, Ekstrem.
+PALET_FFWI = [
+    (0,   (0x16, 0xA3, 0x4A,  40)),
+    (15,  (0x16, 0xA3, 0x4A, 110)),
+    (30,  (0xFA, 0xCC, 0x15, 170)),
+    (50,  (0xF9, 0x73, 0x16, 210)),
+    (70,  (0xDC, 0x26, 0x26, 230)),
+    (100, (0x7E, 0x22, 0xCE, 245)),
+]
+
 # Daftar palet per parameter. Parameter baru wajib didaftarkan di sini, kalau
 # tidak olah_lapisan() berhenti dengan pesan yang menyebut nama parameternya.
 PALET = {
@@ -226,6 +308,15 @@ PALET = {
     "gust_surface": PALET_GUST,
     "visibility_surface": PALET_VIS,
     "ceiling_surface": PALET_PLAFON,
+    "pm25_surface": PALET_PM25,
+    "pm10_surface": PALET_PM10,
+    "so2_surface": PALET_SO2,
+    "co_surface": PALET_CO,
+    "no2_surface": PALET_NO2,
+    "o3_surface": PALET_O3,
+    "co2_surface": PALET_CO2,
+    "hcho_surface": PALET_HCHO,
+    "fire_weather": PALET_FFWI,
 }
 
 
@@ -293,6 +384,9 @@ def ke_warna(nilai: np.ndarray, palet: list) -> np.ndarray:
     keluar = np.empty(v.shape + (kanal,), dtype="float32")
     for c in range(kanal):
         keluar[..., c] = np.interp(v, henti, warna[:, c])
+    if kanal == 4:
+        # Aturan 3 CLAUDE.md: sel tanpa data tembus pandang, bukan warna nilai nol.
+        keluar[..., 3][np.isnan(nilai)] = 0
     return keluar.round().astype("uint8")
 
 
@@ -437,7 +531,7 @@ def sampel(nilai: np.ndarray, sel: list, desimal: int = 1) -> list:
 
 def olah_angin(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
                folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None,
-               kotak: tuple | None = None) -> dict:
+               kotak: tuple | None = None, simpan: bool = False) -> dict:
     """Olah satu GRIB angin menjadi gambar kecepatan, PNG data, dan velocity JSON."""
     lapisan = LAYERS[kunci]
     u, v, kisi = baca_angin(berkas_grib)
@@ -470,12 +564,15 @@ def olah_angin(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
         keterangan["_titik"] = {"wind": sampel(knot, sel, 0), "wdir": sampel(arah, sel, 0)}
         if kotak:
             keterangan["_kisi"] = {"wind": potong_kotak(knot, kisi, kotak), "wdir": potong_kotak(arah, kisi, kotak)}
+    if simpan:
+        keterangan["_nilai"] = (knot.astype("float32"), kisi)
     return keterangan
 
 
 def olah_skalar(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
                 folder: Path = OUTPUT_DIR, tempat: list[dict] | None = None,
-                nama_titik: str | None = None, kotak: tuple | None = None) -> dict:
+                nama_titik: str | None = None, kotak: tuple | None = None,
+                simpan: bool = False) -> dict:
     """Olah satu GRIB skalar menjadi satu gambar dan satu berkas keterangan."""
     lapisan = LAYERS[kunci]
     nilai, kisi = baca_skalar(berkas_grib, lapisan.get("filter_keys"))
@@ -488,12 +585,35 @@ def olah_skalar(berkas_grib: Path, kunci: str, run: dt.datetime, fstep: int,
         ket["_titik"] = {nama_titik: sampel(nilai, indeks_titik(kisi, tempat), 1)}
         if kotak:
             ket["_kisi"] = {nama_titik: potong_kotak(nilai, kisi, kotak)}
+    if simpan:
+        # Dipakai lapisan turunan (indeks kebakaran), dibuang sebelum katalog.
+        ket["_nilai"] = (nilai, kisi)
+    return ket
+
+
+def olah_array(nilai: np.ndarray, kisi: dict, kunci: str, run: dt.datetime, fstep: int,
+               tempat: list[dict] | None = None, nama_titik: str | None = None,
+               kotak: tuple | None = None, desimal: int = 1,
+               alfa: np.ndarray | None = None) -> dict:
+    """Seperti olah_skalar, tapi nilainya sudah berupa array di kisi GFS.
+
+    Dipakai lapisan yang tidak berasal dari satu GRIB, polutan CAMS dan
+    indeks cuaca kebakaran. Kisinya wajib kisi GFS, supaya bounds di katalog
+    tetap satu untuk semua lapisan.
+    """
+    ket = tulis_bingkai_skalar(nilai, kisi, kunci, run,
+                               run + dt.timedelta(hours=fstep), f"f{fstep:03d}", alfa=alfa)
+    if tempat and nama_titik:
+        ket["_titik"] = {nama_titik: sampel(nilai, indeks_titik(kisi, tempat), desimal)}
+        if kotak:
+            ket["_kisi"] = {nama_titik: potong_kotak(nilai, kisi, kotak)}
     return ket
 
 
 def tulis_bingkai_skalar(nilai: np.ndarray, kisi: dict, kunci: str, run: dt.datetime,
                          valid: dt.datetime, akhiran: str,
-                         folder: Path = OUTPUT_DIR, tambahan: dict | None = None) -> dict:
+                         folder: Path = OUTPUT_DIR, tambahan: dict | None = None,
+                         alfa: np.ndarray | None = None) -> dict:
     """Gambar dan tulis keterangan untuk array skalar yang nilainya sudah siap.
 
     Dipakai dua jalur, bingkai biasa dari satu GRIB, dan akumulasi hujan harian
@@ -505,7 +625,11 @@ def tulis_bingkai_skalar(nilai: np.ndarray, kisi: dict, kunci: str, run: dt.date
 
     nama = f"{kunci}_{run:%Y%m%d_%H}_{akhiran}"
     gambar = folder / f"{nama}_preview.webp"
-    simpan_gambar(ke_warna(nilai, palet), gambar)
+    rgba = ke_warna(nilai, palet)
+    if alfa is not None and rgba.shape[-1] == 4:
+        # Pengali kepekatan 0 sampai 1, dipakai untuk memudarkan tepi kotak polutan.
+        rgba[..., 3] = (rgba[..., 3] * alfa).round().astype("uint8")
+    simpan_gambar(rgba, gambar)
 
     fstep = int((valid - run).total_seconds() // 3600)
     keterangan = _keterangan_dasar(kunci, run, fstep, kisi)
