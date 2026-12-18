@@ -17,7 +17,8 @@ backend/pipeline/render.py   Zona 2, GRIB jadi gambar, palet ada di sini
 backend/pipeline/run.py      penjalan, menulis catalog.json
 frontend/index.html          Beranda, ringkasan data dan kartu parameter
 frontend/peta.html           kerangka antarmuka peta
-frontend/data.html           tabel katalog, nilai puncak tiap langkah
+frontend/data.html           dasbor pembaca: ringkasan, peringatan, kota, bandara, parameter
+frontend/data.js             isi dasbor Data, dibaca dari titik.json dan catalog.json
 frontend/akun.html           profil pemilik dan parameter favorit
 frontend/prakiraan.js        panel prakiraan kota dan daftar parameter kanan di peta
 frontend/situs.js            nama situs, menu kanan atas, keterangan parameter
