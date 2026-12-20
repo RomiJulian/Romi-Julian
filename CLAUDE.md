@@ -304,7 +304,12 @@ Tanpa server, JWT dari Google hanya dibuka untuk tampilan (nama, email, foto)
 lalu disimpan di localStorage `ln-akun`, dibaca `lnAkun()`. Jangan memakainya
 sebagai bukti identitas untuk apa pun. Asal yang diizinkan di Google Cloud
 harus memuat alamat Pages dan alamat dev_server yang dipakai
-(`https://romijulian.github.io`, `http://127.0.0.1:8090`).
+(`https://romijulian.github.io`, `https://cuacanusantara.my.id`,
+`https://www.cuacanusantara.my.id`, `http://127.0.0.1:8090`).
+
+Domain sendiri `cuacanusantara.my.id` (Rumahweb) ditulis di `SITUS.domain`.
+Karena Pages diterbitkan lewat Actions, domainnya diatur di Settings > Pages >
+Custom domain, bukan lewat berkas CNAME.
 
 `SITUS.wajibMasuk` menyalakan gerbang login di semua halaman kecuali Akun
 dan Privasi (`LN_HALAMAN_BEBAS`). Halaman privasi WAJIB tetap terbuka, Google

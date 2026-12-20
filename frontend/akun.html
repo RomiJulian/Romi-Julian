@@ -165,7 +165,7 @@
     const repoUrl = `https://github.com/${p.github}/${p.repo}`;
     $("p-github").href = repoUrl;
 
-    const situsUrl = `https://${p.github.toLowerCase()}.github.io/${p.repo}/`;
+    const situsUrl = SITUS.domain ? `https://${SITUS.domain}/` : `https://${p.github.toLowerCase()}.github.io/${p.repo}/`;
     $("tautan").innerHTML = [
       [repoUrl, "folder_code", "Repositori", "Kode sumber situs"],
       [repoUrl + "/actions", "autorenew", "GitHub Actions", "Riwayat pembaruan data otomatis"],

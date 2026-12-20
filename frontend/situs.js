@@ -13,6 +13,9 @@ const SITUS = {
   sub: "Prakiraan cuaca GFS untuk Indonesia",
   matkul: "Meteorologi Terapan",
   institusi: "Institut Teknologi Sumatera",
+  // Domain sendiri. Diatur di GitHub Settings > Pages > Custom domain, dan
+  // DNS-nya di penyedia domain (Rumahweb). Kosongkan untuk kembali ke github.io.
+  domain: "cuacanusantara.my.id",
   // Profil pemilik, tampil di halaman Akun. Baris yang kosong tidak ditampilkan.
   pemilik: {
     nama: "Romi Julian",
