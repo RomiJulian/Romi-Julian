@@ -269,13 +269,22 @@ Bilah legenda lama (mm 1 sampai 60 dan lainnya) disembunyikan lewat CSS di
 langsung. Jadi `LEGENDS` tetap wajib sama dengan palet `render.py` (aturan 4),
 dan parameter baru otomatis punya legenda asal entrinya ada di `LEGENDS`.
 
-## Logo dan header
+## Logo, tema, dan header
 
-Logo pemilik, `frontend/img/logo-nusantara.png` (Nusantara Weather Forecast),
-dipasang sebagai `img.ln-logo` di header semua halaman dan di gerbang login.
-Warnanya marun dan hitam, jadi selalu di atas plakat krem. Favicon dan ikon
-192/512 adalah kepala elangnya. Header halaman biasa hilang waktu digulir ke
-bawah dan muncul lagi waktu digulir ke atas (`lnKepalaGulir()` di `situs.js`).
+Logo pemilik, `frontend/img/logo-nusantara.png` (Nusantara Weather Forecast,
+latar tembus pandang), dipasang sebagai `img.ln-logo` di header semua halaman,
+di kartu merek peta, dan di gerbang login, langsung tanpa plakat. Favicon dan
+ikon 192/512 adalah kepala elangnya. Di halaman bertema putih logo ITERA
+memakai `logo-itera-gelap.png` (huruf putihnya diganti gelap).
+
+Beranda, Data, Akun, Privasi, dan gerbang login bertema PUTIH. Variabel warna
+didefinisikan ulang di `body.ln-halaman` (blok "TEMA PUTIH" di `situs.css`),
+jadi menu di peta tetap gelap. Peta sendiri tetap memakai alas siang/malam.
+
+Header halaman tetap menempel di atas (sticky). Pil sorotan menu meluncur ke
+samping: antarhalaman dari item sebelumnya (sessionStorage `ln-sorot-dari`),
+dan di Beranda mengikuti bagian yang sedang dibaca lewat atribut
+`data-sorot="beranda|peta|data|tentang"` (`lnPasangSorot()` di `situs.js`).
 
 ## Hari ini
 

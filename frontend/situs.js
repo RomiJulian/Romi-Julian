@@ -242,7 +242,7 @@ function pasangMenu() {
       let href = m.href;
       if (m.kunci === "peta" && fav && PARAMETER[fav]) href += "#l=" + fav;
       const aktif = m.kunci === halaman ? ' aria-current="page"' : "";
-      return `<a class="nav-item" href="${href}"${aktif} title="${m.label}">
+      return `<a class="nav-item" data-kunci="${m.kunci}" href="${href}"${aktif} title="${m.label}">
         <span class="material-symbols-outlined">${m.ikon}</span><span class="nav-lbl">${m.label}</span></a>`;
     }).join("");
     const akunAktif = halaman === "akun" ? ' aria-current="page"' : "";
@@ -656,29 +656,67 @@ function lnMuatGis() {
 const _lnPerluGerbang = () => SITUS.googleClientId && SITUS.wajibMasuk && !lnAkun();
 if (_lnPerluGerbang()) document.documentElement.classList.add("ln-terkunci");
 
-/* Header halaman (bukan peta) ikut tergulir: disembunyikan waktu pembaca
-   menggulir ke bawah, dimunculkan lagi begitu menggulir ke atas. */
-function lnKepalaGulir() {
-  if (!document.querySelector(".ln-kepala")) return;
-  const akar = document.documentElement;
-  let akhir = window.scrollY, antre = false;
-  window.addEventListener("scroll", () => {
-    if (antre) return;
-    antre = true;
-    requestAnimationFrame(() => {
-      const y = window.scrollY, beda = y - akhir;
-      if (y < 80) akar.classList.remove("ln-kepala-pergi");
-      else if (beda > 6) akar.classList.add("ln-kepala-pergi");
-      else if (beda < -6) akar.classList.remove("ln-kepala-pergi");
-      if (Math.abs(beda) > 6 || y < 80) akhir = y;
-      antre = false;
-    });
-  }, { passive: true });
-  // Fokus papan ketik masuk ke menu: header wajib terlihat.
-  document.querySelector(".ln-kepala").addEventListener("focusin", () => akar.classList.remove("ln-kepala-pergi"));
+/* SOROTAN MENU yang bergeser. Header tetap di atas (sticky). Pil warna di
+   belakang menu meluncur ke samping:
+   - antarhalaman, dari item halaman sebelumnya ke halaman sekarang
+     (posisi asalnya disimpan di sessionStorage ln-sorot-dari);
+   - di Beranda, mengikuti bagian yang sedang dibaca. Bagian halaman ditandai
+     data-sorot="beranda|peta|data|tentang" di index.html. */
+function lnTautanMenu(nav) { return [...nav.querySelectorAll("a")]; }
+function lnGeserSorot(nav, a, langsung) {
+  let pil = nav.querySelector(".nav-sorot");
+  if (!pil) { pil = document.createElement("span"); pil.className = "nav-sorot"; pil.setAttribute("aria-hidden", "true"); nav.prepend(pil); }
+  nav.classList.add("ada-sorot");
+  lnTautanMenu(nav).forEach((x) => x.classList.toggle("nav-aktif", x === a));
+  if (!a || !a.offsetWidth) { pil.style.opacity = "0"; return; }
+  if (langsung) pil.style.transition = "none";
+  pil.style.opacity = "1";
+  pil.style.width = a.offsetWidth + "px";
+  pil.style.transform = `translateX(${a.offsetLeft}px)`;
+  if (langsung) { void pil.offsetWidth; pil.style.transition = ""; }
 }
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lnKepalaGulir);
-else lnKepalaGulir();
+function lnPasangSorot() {
+  document.querySelectorAll("[data-nav]").forEach((nav) => {
+    const semua = lnTautanMenu(nav);
+    const kini = nav.querySelector('a[aria-current="page"]');
+    // Mulai dari item halaman sebelumnya, lalu meluncur ke halaman ini.
+    const dari = +sessionStorage.getItem("ln-sorot-dari");
+    const asal = Number.isInteger(dari) && semua[dari] && sessionStorage.getItem("ln-sorot-dari") !== null ? semua[dari] : kini;
+    lnGeserSorot(nav, asal, true);
+    sessionStorage.removeItem("ln-sorot-dari");
+    requestAnimationFrame(() => requestAnimationFrame(() => lnGeserSorot(nav, nav._sorotBagian || kini)));
+    semua.forEach((a) => a.addEventListener("click", () => {
+      const aktif = nav.querySelector("a.nav-aktif");
+      sessionStorage.setItem("ln-sorot-dari", String(Math.max(0, semua.indexOf(aktif))));
+    }));
+    window.addEventListener("resize", () => lnGeserSorot(nav, nav.querySelector("a.nav-aktif"), true));
+    // Lebar item berubah waktu font Geologica selesai termuat (atau label
+    // disembunyikan di layar sempit), jadi pil diukur ulang tiap kali.
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => lnGeserSorot(nav, nav.querySelector("a.nav-aktif"), true));
+      semua.forEach((a) => ro.observe(a));
+    }
+  });
+  // Beranda: ikuti bagian yang sedang dibaca.
+  const bagian = [...document.querySelectorAll("[data-sorot]")];
+  if (!bagian.length) return;
+  let antre = false;
+  const periksa = () => {
+    antre = false;
+    const garis = window.innerHeight * 0.4;
+    let kunci = bagian[0].dataset.sorot;
+    for (const b of bagian) if (b.getBoundingClientRect().top <= garis) kunci = b.dataset.sorot;
+    // Paling bawah halaman: bagian terakhir, walau pendek.
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) kunci = bagian[bagian.length - 1].dataset.sorot;
+    document.querySelectorAll("[data-nav]").forEach((nav) => {
+      const a = nav.querySelector(`a[data-kunci="${kunci}"]`);
+      nav._sorotBagian = a;
+      if (a && !a.classList.contains("nav-aktif")) lnGeserSorot(nav, a);
+    });
+  };
+  window.addEventListener("scroll", () => { if (!antre) { antre = true; requestAnimationFrame(periksa); } }, { passive: true });
+  periksa();
+}
 
 function lnPasangGerbang() {
   const halaman = document.body.dataset.halaman || "";
@@ -711,12 +749,13 @@ function lnPasangGerbang() {
         g.remove();
         document.documentElement.classList.remove("ln-terkunci");
         pasangMenu();
+        lnPasangSorot();
         // Peta dan grafik dihitung waktu tersembunyi, ukurannya perlu disegarkan.
         window.dispatchEvent(new Event("resize"));
       },
     });
     google.accounts.id.renderButton(document.getElementById("ln-gerbang-tombol"),
-      { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", locale: "id", width: 260 });
+      { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: "id", width: 260 });
     google.accounts.id.prompt();
   }).catch(() => {
     document.getElementById("ln-gerbang-tombol").innerHTML =
@@ -724,4 +763,4 @@ function lnPasangGerbang() {
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => { pasangMenu(); lnPasangGerbang(); });
+document.addEventListener("DOMContentLoaded", () => { pasangMenu(); lnPasangSorot(); lnPasangGerbang(); });

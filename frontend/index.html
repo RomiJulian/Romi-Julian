@@ -18,7 +18,7 @@
 
   <header class="ln-kepala">
     <a class="ln-merek" href="index.html">
-      <img src="img/logo-itera.png" alt="Institut Teknologi Sumatera" />
+      <img src="img/logo-itera-gelap.png" alt="Institut Teknologi Sumatera" />
       <span class="ln-merek-garis" aria-hidden="true"></span>
       <img class="ln-logo" src="img/logo-nusantara.png" width="720" height="235" alt="Nusantara Weather Forecast" />
       <span class="ln-merek-teks"><strong data-situs="nama">Langit Nusantara</strong><span data-situs="sub"></span></span>
@@ -28,13 +28,13 @@
 
   <main>
     <!-- ============ HERO ============ -->
-    <section class="ln-hero">
+    <section class="ln-hero" data-sorot="beranda">
       <div class="ln-hero-latar" id="hero-latar" aria-hidden="true"></div>
       <div class="ln-isi">
         <span class="ln-label">Meteorologi Terapan · ITERA</span>
         <h1>Cuaca Indonesia, <em>diperbarui</em> empat kali sehari.</h1>
-        <p class="ln-teks-redup">Peta prakiraan interaktif dari model global GFS milik NOAA. Sembilan parameter,
-          dari angin dan hujan sampai energi badai, diolah ulang otomatis oleh GitHub Actions setiap kali model terbaru terbit.</p>
+        <p class="ln-teks-redup">Peta prakiraan interaktif dari model global GFS milik NOAA. Lebih dari dua puluh
+          parameter, dari angin dan hujan sampai polutan udara dan cuaca kebakaran, diolah ulang otomatis oleh GitHub Actions setiap kali model terbaru terbit.</p>
         <div class="ln-hero-aksi">
           <a class="ln-tombol ln-tombol--utama" href="peta.html"><span class="material-symbols-outlined">map</span>Buka Peta</a>
           <a class="ln-tombol" href="data.html"><span class="material-symbols-outlined">dataset</span>Lihat Data</a>
@@ -48,8 +48,18 @@
       </div>
     </section>
 
+    <!-- ============ PARAMETER ============ -->
+    <section class="ln-bagian" data-sorot="peta">
+      <div class="ln-isi">
+        <span class="ln-label">Parameter</span>
+        <h2 class="ln-judul-bagian">Lapisan cuaca, udara, dan kebakaran</h2>
+        <p class="ln-teks-redup">Pilih satu untuk langsung membukanya di peta. Gambar kecil di tiap kartu adalah keluaran model terbaru.</p>
+        <div class="ln-kisi" id="kisi-param"></div>
+      </div>
+    </section>
+
     <!-- ============ KONDISI SAAT INI ============ -->
-    <section class="ln-bagian">
+    <section class="ln-bagian" data-sorot="data">
       <div class="ln-isi">
         <span class="ln-label">Kondisi saat ini</span>
         <h2 class="ln-judul-bagian">Angka puncak di seluruh wilayah</h2>
@@ -59,18 +69,8 @@
       </div>
     </section>
 
-    <!-- ============ PARAMETER ============ -->
-    <section class="ln-bagian">
-      <div class="ln-isi">
-        <span class="ln-label">Parameter</span>
-        <h2 class="ln-judul-bagian">Sembilan lapisan cuaca</h2>
-        <p class="ln-teks-redup">Pilih satu untuk langsung membukanya di peta. Gambar kecil di tiap kartu adalah keluaran model terbaru.</p>
-        <div class="ln-kisi" id="kisi-param"></div>
-      </div>
-    </section>
-
     <!-- ============ CARA KERJA ============ -->
-    <section class="ln-bagian">
+    <section class="ln-bagian" data-sorot="data">
       <div class="ln-isi">
         <span class="ln-label">Cara kerja</span>
         <h2 class="ln-judul-bagian">Dari server NOAA ke layar Anda</h2>
@@ -84,7 +84,7 @@
     </section>
 
     <!-- ============ TENTANG ============ -->
-    <section class="ln-bagian" id="tentang">
+    <section class="ln-bagian" id="tentang" data-sorot="tentang">
       <div class="ln-isi ln-dua">
         <div>
           <span class="ln-label">Tentang</span>
