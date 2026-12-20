@@ -202,9 +202,50 @@ function lnBangunMenu() {
     }
     const t = document.getElementById("lnm-aktif");
     if (t) t.textContent = aktif ? lnNamaLapisan(aktif) : "";
+    lnLegendaMini(aktif);
   };
   new MutationObserver(sinkron).observe(document.querySelector(".layers"), { subtree: true, attributes: true, attributeFilter: ["class"] });
   sinkron();
+}
+
+/* ---------- LEGENDA MINI, kanan bawah ----------
+   Satu bilah warna kecil untuk parameter yang sedang aktif. Warna dan batasnya
+   dibaca langsung dari LEGENDS di app.js, jadi tetap sama dengan palet
+   render.py (aturan 4). Label tiap sel adalah batas ATASNYA, sama seperti
+   legenda lama. Klik kartunya untuk menyembunyikan angka, diingat di
+   localStorage ln-legenda-lipat. */
+function lnSatuanLegenda(head) {
+  let sat = String(head || "");
+  if (sat.includes(",")) sat = sat.split(",").slice(1).join(",").trim();
+  if (sat === "KNOTS") sat = "knot";
+  if (/^Indeks cuaca kebakaran/.test(head)) sat = "FFWI";
+  return sat;
+}
+function lnLegendaMini(kunci) {
+  let k = document.getElementById("lng");
+  if (!k) {
+    k = lnEl("div", "lng");
+    k.id = "lng";
+    k.setAttribute("role", "button");
+    k.tabIndex = 0;
+    k.title = "Klik untuk memperkecil atau memperbesar legenda";
+    const balik = () => {
+      k.classList.toggle("lng--lipat");
+      localStorage.setItem("ln-legenda-lipat", k.classList.contains("lng--lipat") ? "1" : "0");
+    };
+    k.addEventListener("click", balik);
+    k.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); balik(); } });
+    if (localStorage.getItem("ln-legenda-lipat") === "1") k.classList.add("lng--lipat");
+    document.getElementById("ui").appendChild(k);
+  }
+  const def = (typeof LEGENDS !== "undefined" && kunci) ? LEGENDS[kunci] : null;
+  if (!def) { k.hidden = true; return; }
+  k.hidden = false;
+  const sel = def.cells.map(([label, warna]) => `<i style="background:${warna === "transparent" ? "rgba(255,255,255,.12)" : warna}"></i>`).join("");
+  const angka = def.cells.map(([label]) => `<span>${label}</span>`).join("");
+  k.innerHTML = `<div class="lng-kepala"><b>${lnNamaLapisan(kunci)}</b><small>${lnSatuanLegenda(def.head)}</small></div>
+    <div class="lng-bilah">${sel}</div><div class="lng-angka">${angka}</div>`;
+  k.style.setProperty("--n", def.cells.length);
 }
 
 /* ---------- TITIK PANAS, NASA FIRMS ---------- */

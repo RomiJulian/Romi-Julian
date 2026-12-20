@@ -442,6 +442,12 @@ function lnRingkasDeret(nama, lat, lon, times, ambil, icao = "") {
     if (!h || h.kunci !== kunci) { h = { kunci, lok: l.lok, langkah: [] }; hari.push(h); }
     h.langkah.push(l);
   }
+  /* Hari yang sudah lewat di jam setempat dibuang. Run GFS terbit sekitar
+     lima jam sesudah jam run-nya, jadi deretnya selalu mulai dari hari
+     kemarin atau dini hari tadi. Tanpa ini, lewat pukul 00:00 "Hari ini"
+     masih menunjuk tanggal kemarin sampai run berikutnya terbit. */
+  const kunciKini = lnLokal(new Date().toISOString(), zona).toISOString().slice(0, 10);
+  while (hari.length > 1 && hari[0].kunci < kunciKini) hari.shift();
   for (const h of hari) {
     const ada = (a) => a.filter((x) => x != null);
     const t = ada(h.langkah.map((l) => l.t));
@@ -650,6 +656,30 @@ function lnMuatGis() {
 const _lnPerluGerbang = () => SITUS.googleClientId && SITUS.wajibMasuk && !lnAkun();
 if (_lnPerluGerbang()) document.documentElement.classList.add("ln-terkunci");
 
+/* Header halaman (bukan peta) ikut tergulir: disembunyikan waktu pembaca
+   menggulir ke bawah, dimunculkan lagi begitu menggulir ke atas. */
+function lnKepalaGulir() {
+  if (!document.querySelector(".ln-kepala")) return;
+  const akar = document.documentElement;
+  let akhir = window.scrollY, antre = false;
+  window.addEventListener("scroll", () => {
+    if (antre) return;
+    antre = true;
+    requestAnimationFrame(() => {
+      const y = window.scrollY, beda = y - akhir;
+      if (y < 80) akar.classList.remove("ln-kepala-pergi");
+      else if (beda > 6) akar.classList.add("ln-kepala-pergi");
+      else if (beda < -6) akar.classList.remove("ln-kepala-pergi");
+      if (Math.abs(beda) > 6 || y < 80) akhir = y;
+      antre = false;
+    });
+  }, { passive: true });
+  // Fokus papan ketik masuk ke menu: header wajib terlihat.
+  document.querySelector(".ln-kepala").addEventListener("focusin", () => akar.classList.remove("ln-kepala-pergi"));
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lnKepalaGulir);
+else lnKepalaGulir();
+
 function lnPasangGerbang() {
   const halaman = document.body.dataset.halaman || "";
   if (!_lnPerluGerbang() || LN_HALAMAN_BEBAS.includes(halaman)) {
@@ -662,7 +692,7 @@ function lnPasangGerbang() {
   g.setAttribute("aria-modal", "true");
   g.innerHTML = `
     <div class="ln-gerbang-kartu">
-      <img src="img/logo-langit-nusantara.svg" alt="" width="72" height="72" />
+      <img class="ln-logo ln-logo--besar" src="img/logo-nusantara.png" alt="Nusantara Weather Forecast" width="720" height="235" />
       <h1>${lnAman(SITUS.nama)}</h1>
       <p>${lnAman(SITUS.sub)}</p>
       <div class="ln-gerbang-pisah"></div>

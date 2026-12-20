@@ -263,10 +263,25 @@ jadi satu baris, pilihannya diingat di localStorage `ln-panel-lipat`.
 
 ## Legenda
 
-Bilah legenda vertikal (mm 1 sampai 60 dan lainnya) disembunyikan lewat CSS di
-`situs.css` atas permintaan pemilik. `LEGENDS` di `app.js` tetap wajib sama
-dengan palet `render.py`, sebab aturan 4 tetap berlaku dan legenda bisa
-dinyalakan lagi dengan menghapus satu aturan CSS.
+Bilah legenda lama (mm 1 sampai 60 dan lainnya) disembunyikan lewat CSS di
+`situs.css` atas permintaan pemilik. Gantinya legenda mini kanan bawah,
+`lnLegendaMini()` di `prakiraan.js`, yang membaca `LEGENDS` di `app.js`
+langsung. Jadi `LEGENDS` tetap wajib sama dengan palet `render.py` (aturan 4),
+dan parameter baru otomatis punya legenda asal entrinya ada di `LEGENDS`.
+
+## Logo dan header
+
+Logo pemilik, `frontend/img/logo-nusantara.png` (Nusantara Weather Forecast),
+dipasang sebagai `img.ln-logo` di header semua halaman dan di gerbang login.
+Warnanya marun dan hitam, jadi selalu di atas plakat krem. Favicon dan ikon
+192/512 adalah kepala elangnya. Header halaman biasa hilang waktu digulir ke
+bawah dan muncul lagi waktu digulir ke atas (`lnKepalaGulir()` di `situs.js`).
+
+## Hari ini
+
+`lnRingkasDeret()` membuang hari yang sudah lewat di jam setempat, sebab deret
+selalu mulai dari jam run GFS (kemarin atau dini hari). Tanpa itu "Hari ini"
+masih tanggal kemarin sampai run berikutnya terbit.
 
 ## Login Google
 
