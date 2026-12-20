@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /akun.html
+
+Sitemap: https://cuacanusantara.my.id/sitemap.xml
