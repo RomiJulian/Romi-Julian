@@ -1217,8 +1217,16 @@ html.ln-terkunci body > :not(#ln-gerbang) { visibility: hidden; }
   .ln-merek .ln-logo { height: 34px; }
   .ln-halaman .dt-bilah { top: 55px; }
 }
-/* Peta: kartu merek kiri atas putih, supaya logo tanpa latar tetap terbaca
-   di alas malam yang gelap. */
-.ident .brand { background: rgba(255, 255, 255, .94) !important; border-color: rgba(15, 23, 42, .08) !important; }
-.ident .brand .itera-pisah { background: rgba(15, 23, 42, .18) !important; }
-.ident .brand .ln-logo { height: 46px; }
+/* Peta: kartu merek kiri atas TANPA latar. Siang (alas terang) memakai logo
+   asli, malam (alas gelap) memakai versi terang logo-nusantara-terang.png
+   dan logo ITERA asli yang berhuruf putih. */
+.ident .brand { background: none !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding-left: 0 !important; }
+.ident .brand .logo-siang { display: none; }
+.peta-siang .ident .brand .logo-siang { display: block; }
+.peta-siang .ident .brand .logo-malam { display: none; }
+.ident .brand .ln-logo { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); }
+.peta-siang .ident .brand .ln-logo { filter: drop-shadow(0 1px 2px rgba(255, 255, 255, .8)); }
+.ident .brand .itera-pisah { background: rgba(255, 255, 255, .35) !important; }
+.peta-siang .ident .brand .itera-pisah { background: rgba(15, 23, 42, .25) !important; }
+.ident .brand .ln-logo { height: 58px; }

@@ -273,7 +273,8 @@ dan parameter baru otomatis punya legenda asal entrinya ada di `LEGENDS`.
 
 Logo pemilik, `frontend/img/logo-nusantara.png` (Nusantara Weather Forecast,
 latar tembus pandang), dipasang sebagai `img.ln-logo` di header semua halaman,
-di kartu merek peta, dan di gerbang login, langsung tanpa plakat. Favicon dan
+di kartu merek peta (tanpa latar; malam memakai `logo-nusantara-terang.png`),
+dan di gerbang login, langsung tanpa plakat. Favicon dan
 ikon 192/512 adalah kepala elangnya. Di halaman bertema putih logo ITERA
 memakai `logo-itera-gelap.png` (huruf putihnya diganti gelap).
 
