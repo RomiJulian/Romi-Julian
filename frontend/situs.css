@@ -1230,3 +1230,4 @@ html.ln-terkunci body > :not(#ln-gerbang) { visibility: hidden; }
 .ident .brand .itera-pisah { background: rgba(255, 255, 255, .35) !important; }
 .peta-siang .ident .brand .itera-pisah { background: rgba(15, 23, 42, .25) !important; }
 .ident .brand .ln-logo { height: 58px; }
+@media (max-width: 560px) { .ident .brand .ln-logo { height: 40px; } }
