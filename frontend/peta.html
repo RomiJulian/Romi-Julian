@@ -239,8 +239,9 @@
               </div>
             </div>
             <div class="lang">
-              <button class="active">ID</button>
-              <button disabled title="Segera">EN</button>
+              <!-- Bahasa peta. bahasa.js menerjemahkan teks yang tampil. -->
+              <button class="active" data-bahasa="id" aria-pressed="true">ID</button>
+              <button data-bahasa="en" aria-pressed="false">EN</button>
             </div>
           </div>
           <!-- Layar penuh, sejajar di kiri tombol zoom. Tanpa label,
@@ -321,5 +322,7 @@
   <script src="app.js"></script>
   <!-- Panel prakiraan kota dan daftar parameter kanan, pola windy.com. -->
   <script src="prakiraan.js"></script>
+  <!-- Tombol ID/EN, menerjemahkan teks peta yang sedang tampil. -->
+  <script src="bahasa.js"></script>
 </body>
 </html>

@@ -1231,3 +1231,69 @@ html.ln-terkunci body > :not(#ln-gerbang) { visibility: hidden; }
 .peta-siang .ident .brand .itera-pisah { background: rgba(15, 23, 42, .25) !important; }
 .ident .brand .ln-logo { height: 58px; }
 @media (max-width: 560px) { .ident .brand .ln-logo { height: 40px; } }
+
+/* =====================================================================
+   PETA: KACA HITAM TRANSPARAN DAN PANEL LOKASI RINGKAS (21 Des)
+   Permintaan pemilik: latar hitam pekat di panel lokasi, tombol
+   parameter, menu Beranda dkk, dan lonceng peringatan diganti hitam
+   transparan, supaya peta di belakangnya tetap terlihat. Badge
+   "Parameter : ..." di atas panel lokasi dihapus, nama parameter sudah
+   tampil di tombol Parameter kanan atas dan di legenda.
+   ===================================================================== */
+#stage {
+  --ln-kaca: rgba(0, 0, 0, .36);
+  --ln-kaca-pekat: rgba(0, 0, 0, .58);
+  --ln-kaca-garis: rgba(255, 255, 255, .14);
+}
+#par-badge { display: none !important; }
+
+.alat .situs-nav, .peta-nav-hp,
+#lnm-tombol, #lnw-tombol, .zoom, .lang, .lnp {
+  background: var(--ln-kaca) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.25); backdrop-filter: blur(10px) saturate(1.25);
+  border-color: var(--ln-kaca-garis) !important;
+}
+#lnm-tombol, #lnw-tombol { border: 1px solid var(--ln-kaca-garis); }
+.lnp { box-shadow: 0 10px 30px rgba(0, 0, 0, .22); }
+#lnm-panel, #lnw-panel { background: var(--ln-kaca-pekat) !important; }
+html:not(.peta-siang) .lng { background: var(--ln-kaca) !important; }
+/* Alas siang terang: kacanya sedikit lebih pekat supaya tulisan putih tetap terbaca. */
+.peta-siang #stage { --ln-kaca: rgba(8, 10, 14, .52); --ln-kaca-pekat: rgba(8, 10, 14, .7); }
+.peta-siang .lnp .lnp-redup, .peta-siang .lnp-jenis { color: #c3ccd7; }
+.lnp-cari { background: rgba(0, 0, 0, .22) !important; border-bottom-color: rgba(255, 255, 255, .08) !important; }
+.lnp-jam--kepala { background: rgba(10, 12, 16, .92) !important; }
+.lnp-ringkas, .lnp-detail { background: rgba(255, 255, 255, .06); }
+
+/* Panel lokasi lebih ramping: lebar, kotak cari, dan tombol. */
+.lnp { top: 122px; width: 330px; }
+.lnp-cari { padding: 7px !important; gap: 5px; }
+.lnp-cari .search-box input { padding: 7px 12px 7px 34px !important; font-size: 13px !important; background-position: 11px center !important; background-size: 16px; }
+.lnp-gps, .lnp-lipat { width: 32px !important; height: 32px; min-height: 32px; border-radius: 999px; }
+.lnp-gps .material-symbols-outlined, .lnp-lipat .material-symbols-outlined { font-size: 19px; }
+.lnp-kini-suhu { font-size: 48px; }
+.lnp-kini { gap: 12px; }
+
+/* Terlipat: satu baris tipis, ikon kondisi, nama, suhu. */
+.lnp.lnp--lipat .lnp-isi { padding: 6px 12px 7px; gap: 8px; }
+.lnp.lnp--lipat .lnp-nama { font-size: 13.5px; font-weight: 500; }
+.lnp.lnp--lipat .lnp-kini { gap: 6px; }
+.lnp.lnp--lipat .lnp-kini-suhu { font-size: 20px; font-weight: 400; letter-spacing: -.02em; }
+.lnp.lnp--lipat .lnp-kini-suhu sup { font-size: 10px; }
+.lnp.lnp--lipat .lnp-kini-kondisi { font-size: 12px; color: #cbd5e1; }
+.lnp.lnp--lipat .lnp-kini-kondisi .material-symbols-outlined { font-size: 17px; }
+@media (max-width: 900px) { .lnp { width: 310px; top: 122px; } }
+@media (max-width: 640px) { .lnp { width: auto; top: 96px; } }
+
+/* Beranda, tagline baru (21 Des): pertanyaan ke pembaca, lalu satu baris
+   ajakan yang lebih besar dari paragraf di bawahnya. */
+.ln-hero h1.ln-hero-judul { max-width: 17ch; font-size: clamp(38px, 5.6vw, 74px); margin-bottom: 14px; }
+.ln-hero h1.ln-hero-judul em { display: block; }
+.ln-hero p.ln-hero-sub { margin: 0 0 14px; max-width: 34ch; font-size: clamp(18px, 1.8vw, 23px); line-height: 1.4; color: var(--ln-teks); font-weight: 400; }
+.ln-hero p.ln-teks-redup { max-width: 62ch; }
+@media (max-width: 480px) { .ln-hero h1.ln-hero-judul { font-size: 31px; } .ln-hero p.ln-hero-sub { font-size: 18px; } }
+/* Tombol ID/EN juga di HP. Template lama menyembunyikannya di layar kecil. */
+@media (max-width: 640px) {
+  #stage .lang { display: flex !important; position: fixed; top: 14px; right: 12px; z-index: 60; border-radius: 10px; overflow: hidden; }
+  #stage .lang button { padding: 6px 10px; font-size: 12px; min-width: 0; }
+}
+#stage .lang button.active { background: #0d9488 !important; color: #fff !important; }

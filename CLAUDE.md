@@ -324,6 +324,22 @@ elemen `[data-situs="nama"]` diisi dari situ. `situs.js` dimuat SEBELUM
 global baru di `situs.js` wajib berawalan `LN_` atau `ln` supaya tidak bentrok.
 `DATA_BASE` dan `ambilKatalog` sudah dipakai `app.js`.
 
+## Bahasa peta, ID dan EN
+
+Tombol ID/EN di peta dipasang `frontend/bahasa.js`. Kode peta tetap menulis
+bahasa Indonesia; berkas itu menerjemahkan TEKS YANG TAMPIL (simpul teks dan
+atribut title, placeholder, aria-label, data-tip) lewat kamus `LN_KAMUS` dan
+pola kalimat `LN_POLA`, dengan MutationObserver untuk teks yang ditulis
+belakangan. Pilihannya di localStorage `ln-bahasa`. Kalimat yang dirakit kode
+(misalnya `lnKalimatHari()`, judul peringatan, popup titik panas) punya
+polanya sendiri, jadi kalau kalimat sumbernya diubah, polanya wajib ikut
+diubah, kalau tidak kalimat itu diam diam tetap berbahasa Indonesia. Teks baru
+cukup ditambahkan ke `LN_KAMUS`. Nama kota dan kabupaten tidak diterjemahkan.
+
+Latar panel peta (panel lokasi, tombol Parameter, lonceng, menu) hitam
+transparan lewat variabel `--ln-kaca` di blok "KACA HITAM" `situs.css`. Badge
+"Parameter : ..." di kiri atas disembunyikan.
+
 ## Latar siang dan malam
 
 Peta memilih alasnya dari jam perangkat pembaca. Pukul 06:00 sampai 17:59 alas
