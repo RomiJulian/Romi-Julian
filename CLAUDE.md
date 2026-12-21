@@ -224,6 +224,15 @@ plafon" dengan sekitar 65617 kaki, jadi nilai di atas 30000 kaki dibaca
 "tanpa plafon". Kategori VFR, MVFR, IFR, LIFR mengikuti FAA di
 `lnKategoriTerbang()`.
 
+Halaman `penerbangan.html` (`penerbangan.js`, global berawalan `lnb`/`LNB_`,
+gaya `.pb-*` di `situs.css`) adalah terapan aspek penerbangan: papan status 25
+bandara, ringkasan gaya METAR dan TAF yang DISUSUN dari model, angin silang per
+ujung landasan, tabel 48 jam, dan briefing cuaca rute (sampel tiap sekitar 50
+km di lintasan lingkaran besar). Nomor landasan ada di kunci `landas` pada
+`frontend/data/bandara.json`; pipeline hanya membaca icao, nama, lat, lon,
+jadi kunci itu aman. Teks halaman ini WAJIB tetap menyebut bahwa ini bukan
+METAR, TAF, atau SIGMET resmi dan merujuk BMKG serta AIP.
+
 ## Kualitas udara dan kebakaran
 
 GFS tidak membawa polutan. `udara.py` mengambil prakiraan CAMS dari

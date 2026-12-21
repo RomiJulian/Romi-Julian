@@ -360,7 +360,7 @@ function lnHtmlTerbang(r, now) {
       const km = lnJarakKm(r.lat, r.lon, p[1], p[2]);
       if (!dekat || km < dekat.km) dekat = { nama: p[0], icao: p[3], km };
     }
-    if (dekat && dekat.km < 60) bandara = `<p class="lnp-redup">Bandara terdekat: ${dekat.nama.replace(/^Bandara /, "")} (${dekat.icao}), ${angka(dekat.km, 0)} km.</p>`;
+    if (dekat && dekat.km < 60) bandara = `<p class="lnp-redup">Bandara terdekat: ${dekat.nama.replace(/^Bandara /, "")} (${dekat.icao}), ${angka(dekat.km, 0)} km. <a href="penerbangan.html#${dekat.icao}">Briefing bandara</a></p>`;
   }
   return `<details class="lnp-detail lnp-terbang" ${localStorage.getItem("ln-terbang") === "1" ? "open" : ""}>
     <summary>${lnIkon("flight")} Kondisi penerbangan <span class="lnt-chip ${kat.kelas}">${kat.kode}</span></summary>

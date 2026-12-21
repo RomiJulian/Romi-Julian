@@ -107,6 +107,7 @@ const LN_KAMUS = {
   "Kualitas udara (ISPU)": "Air quality (ISPU index)",
 
   // Penerbangan
+  "Briefing bandara": "Airport briefing",
   "Kondisi penerbangan": "Flight conditions", "Kategori penerbangan per jam": "Flight category by hour",
   "Baik untuk terbang visual.": "Good for visual flight.", "Marginal, terbang visual dengan hati hati.": "Marginal, fly visually with care.",
   "Buruk, wajib terbang instrumen.": "Poor, instrument flight required.",

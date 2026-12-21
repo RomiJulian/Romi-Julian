@@ -216,6 +216,7 @@ const MENU = [
   { href: "index.html", label: "Beranda", ikon: "home", kunci: "beranda" },
   { href: "peta.html", label: "Peta", ikon: "map", kunci: "peta" },
   { href: "data.html", label: "Data", ikon: "dataset", kunci: "data" },
+  { href: "penerbangan.html", label: "Penerbangan", ikon: "flight", kunci: "penerbangan" },
   { href: "index.html#tentang", label: "Tentang", ikon: "info", kunci: "tentang" },
 ];
 

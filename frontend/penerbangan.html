@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Penerbangan · Langit Nusantara</title>
+  <link rel="canonical" href="https://cuacanusantara.my.id/penerbangan.html" />
+  <meta name="description" content="Cuaca penerbangan Indonesia dari model GFS: kategori VFR sampai LIFR di 25 bandara utama, angin silang di landasan, jarak pandang, plafon awan, potensi badai petir, dan briefing cuaca rute antarbandara." />
+  <meta property="og:url" content="https://cuacanusantara.my.id/penerbangan.html" />
+  <meta property="og:title" content="Penerbangan · Langit Nusantara" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="img/logo-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="situs.css" />
+  <script src="situs.js"></script>
+</head>
+<body class="ln-halaman" data-halaman="penerbangan">
+  <header class="ln-kepala">
+    <a class="ln-merek" href="index.html">
+      <img src="img/logo-itera-gelap.png" alt="Institut Teknologi Sumatera" />
+      <span class="ln-merek-garis" aria-hidden="true"></span>
+      <img class="ln-logo" src="img/logo-nusantara.png" width="720" height="235" alt="Nusantara Weather Forecast" />
+      <span class="ln-merek-teks"><strong data-situs="nama">Langit Nusantara</strong><span data-situs="sub"></span></span>
+    </a>
+    <nav class="situs-nav" data-nav aria-label="Menu utama"></nav>
+  </header>
+
+  <!-- ============================================================
+       METEOROLOGI TERAPAN, ASPEK PENERBANGAN
+       Semua angka diturunkan dari titik.json (deret per jam 25 bandara)
+       dan kisi_titik.bin (sel 0,25 derajat sepanjang rute). Logikanya di
+       penerbangan.js. Ini turunan model, BUKAN METAR, TAF, atau SIGMET
+       resmi, dan teks halaman wajib tetap mengatakannya.
+       ============================================================ -->
+  <main class="ln-isi pb">
+    <section class="dt-hero pb-hero">
+      <div class="dt-hero-teks">
+        <span class="ln-label">Meteorologi terapan · Penerbangan</span>
+        <h1>Cuaca untuk terbang</h1>
+        <p class="dt-kalimat" id="pb-kalimat">Memuat kondisi bandara…</p>
+      </div>
+      <div class="pb-hitung" id="pb-hitung" aria-label="Jumlah bandara per kategori"></div>
+    </section>
+
+    <div class="dt-catatan pb-catatan">
+      <span class="material-symbols-outlined">info</span>
+      <p>Turunan otomatis model global GFS (kisi ±28 km), <b>bukan METAR, TAF, atau SIGMET resmi</b> dan tidak untuk
+        navigasi. Untuk operasi penerbangan gunakan informasi resmi BMKG (aviation.bmkg.go.id) dan AIP Indonesia.</p>
+    </div>
+
+    <!-- PAPAN BANDARA -->
+    <section class="pb-kotak">
+      <div class="dt-kotak-kepala">
+        <h2><span class="material-symbols-outlined">flight_takeoff</span> Papan kondisi bandara</h2>
+        <div class="pb-waktu" id="pb-waktu" role="tablist" aria-label="Waktu papan"></div>
+      </div>
+      <div class="pb-papan-bungkus">
+        <div class="pb-peta" id="pb-peta" aria-label="Peta bandara"></div>
+        <div class="pb-papan" id="pb-papan"><div class="dt-kosong">Memuat…</div></div>
+      </div>
+      <p class="pb-ket"><span class="lnt-chip t-vfr">VFR</span> plafon &gt;3.000 ft dan jarak pandang &gt;8 km ·
+        <span class="lnt-chip t-mvfr">MVFR</span> plafon 1.000–3.000 ft atau 4,8–8 km ·
+        <span class="lnt-chip t-ifr">IFR</span> 500–1.000 ft atau 1,6–4,8 km ·
+        <span class="lnt-chip t-lifr">LIFR</span> di bawahnya. Klik baris untuk briefing bandara.</p>
+    </section>
+
+    <!-- BRIEFING BANDARA -->
+    <section class="pb-kotak" id="pb-briefing">
+      <div class="dt-kotak-kepala">
+        <h2><span class="material-symbols-outlined">assignment</span> Briefing bandara</h2>
+        <label class="pb-pilih"><span class="material-symbols-outlined">local_airport</span>
+          <select id="pb-bandara" aria-label="Pilih bandara"></select></label>
+      </div>
+      <div id="pb-isi"><div class="dt-kosong">Memuat…</div></div>
+    </section>
+
+    <!-- BRIEFING RUTE -->
+    <section class="pb-kotak" id="pb-rute">
+      <div class="dt-kotak-kepala">
+        <h2><span class="material-symbols-outlined">route</span> Briefing rute</h2>
+        <small>Cuaca di sepanjang jalur lurus antarbandara, pada jam pesawat melintas</small>
+      </div>
+      <form class="pb-form" id="pb-form">
+        <label><small>Dari</small><select id="pb-dari"></select></label>
+        <button type="button" class="pb-tukar" id="pb-tukar" title="Tukar asal dan tujuan"><span class="material-symbols-outlined">swap_horiz</span></button>
+        <label><small>Ke</small><select id="pb-ke"></select></label>
+        <label><small>Berangkat</small><select id="pb-etd"></select></label>
+        <label><small>Pesawat</small><select id="pb-laju">
+          <option value="250">Baling-baling, 250 kt</option>
+          <option value="450" selected>Jet, 450 kt</option>
+        </select></label>
+        <button type="submit" class="ln-tombol ln-tombol--utama"><span class="material-symbols-outlined">travel_explore</span>Periksa rute</button>
+      </form>
+      <div id="pb-rute-isi" class="pb-rute-isi"></div>
+    </section>
+
+    <details class="dt-teknis pb-cara">
+      <summary><span class="material-symbols-outlined">help</span>Cara angka ini dihitung</summary>
+      <dl>
+        <dt>Kategori terbang</dt>
+        <dd>Kategori FAA dari jarak pandang permukaan (VIS) dan plafon awan (HGT di dasar plafon) GFS pada sel kisi terdekat bandara.</dd>
+        <dt>Angin di landasan</dt>
+        <dd>Angin 10 m GFS diuraikan terhadap arah landasan: komponen depan (headwind, positif) atau belakang (tailwind), dan komponen silang (crosswind). Arah landasan dari nomor landasan, dibulatkan 10°. Landasan yang disarankan adalah ujung dengan angin depan terbesar.</dd>
+        <dt>Ringkasan gaya METAR</dt>
+        <dd>Disusun dari model: angin dibulatkan 10°, hembusan ditulis bila 10 kt lebih kencang dari angin rata rata, jarak pandang 9999 bila 10 km atau lebih, hujan -RA/RA/+RA dari laju hujan, TS bila CAPE ≥1.500 J/kg dengan hujan ≥2 mm/jam, awan dari plafon dan tutupan awan, QNH dihampiri tekanan muka laut. Ketinggian awan tanpa plafon ditulis ///, artinya tidak diketahui.</dd>
+        <dt>Titik embun</dt>
+        <dd>Dihitung dari suhu dan kelembapan dengan rumus Magnus. Selisih suhu dan titik embun di bawah 2 °C menandakan potensi kabut atau awan rendah.</dd>
+        <dt>Rute</dt>
+        <dd>Jalur lingkaran besar dibagi setiap ±50 km. Tiap titik memakai prakiraan pada jam pesawat diperkirakan melintas (jam berangkat ditambah jarak dibagi kecepatan jelajah). Merah: CAPE ≥1.500 J/kg dengan hujan ≥2 mm/jam, atau hujan ≥10 mm/jam. Kuning: CAPE ≥1.000 dengan hujan, atau hujan ≥2 mm/jam. Data hanya lapisan permukaan, angin di ketinggian jelajah tidak tersedia.</dd>
+      </dl>
+    </details>
+  </main>
+
+  <footer class="ln-kaki">
+    <div class="ln-isi">
+      <span><span data-situs="nama">Langit Nusantara</span> · waktu ditampilkan dalam waktu setempat bandara, disimpan dalam UTC</span>
+      <span><a href="data.html" style="color:inherit">Dasbor Data</a> · <a href="privasi.html" style="color:inherit">Kebijakan privasi</a></span>
+    </div>
+  </footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="penerbangan.js"></script>
+</body>
+</html>
