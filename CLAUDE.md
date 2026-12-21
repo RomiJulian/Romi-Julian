@@ -328,9 +328,14 @@ Domain sendiri `cuacanusantara.my.id` (Rumahweb) ditulis di `SITUS.domain`.
 Karena Pages diterbitkan lewat Actions, domainnya diatur di Settings > Pages >
 Custom domain, bukan lewat berkas CNAME.
 
-`SITUS.wajibMasuk` menyalakan gerbang login di semua halaman kecuali Akun
-dan Privasi (`LN_HALAMAN_BEBAS`). Halaman privasi WAJIB tetap terbuka, Google
-memeriksanya. Gerbang ini cuma menyembunyikan tampilan, berkas data tetap
+`SITUS.wajibMasuk` menyalakan gerbang login di semua halaman kecuali Beranda,
+Akun, dan Privasi (`LN_HALAMAN_BEBAS`, dan `_lnAlamatBebas()` yang mengenali
+alamatnya sebelum `<body>` ada). Beranda sengaja terbuka supaya Google bisa
+membaca isinya (dengan gerbang, crawler hanya melihat kartu login dan
+peringkatnya jatuh); pengunjung yang belum masuk melihat ajakan
+`lnAjakMasukBeranda()` dengan tombol Google di bawah tombol hero. Peta, Data,
+dan Penerbangan tetap di balik gerbang. Halaman privasi WAJIB tetap terbuka,
+Google memeriksanya. Gerbang ini cuma menyembunyikan tampilan, berkas data tetap
 bisa diunduh langsung, jadi jangan menaruh apa pun yang rahasia di situs.
 
 ## Nama situs

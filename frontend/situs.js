@@ -638,7 +638,10 @@ function lnPeringatan(h) {
    tampilan saja: isi halaman disembunyikan sampai pengunjung masuk Google.
    Kelas ln-terkunci dipasang SEGERA (skrip ini di <head>) supaya isi halaman
    tidak sempat berkedip sebelum gerbangnya muncul. */
-const LN_HALAMAN_BEBAS = ["akun", "privasi"];
+const LN_HALAMAN_BEBAS = ["beranda", "akun", "privasi"];
+/* Beranda bebas login supaya Google bisa membaca isinya. Kelas ln-terkunci
+   dipasang sebelum <body> ada, jadi Beranda dikenali dari alamatnya. */
+const _lnAlamatBebas = () => /(^|\/)(index|akun|privasi)?(\.html)?$/.test(location.pathname);
 function lnBukaJwt(jwt) {
   const b64 = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   const biner = atob(b64.padEnd(b64.length + (4 - b64.length % 4) % 4, "="));
@@ -658,7 +661,7 @@ function lnMuatGis() {
   return _lnGisJanji;
 }
 const _lnPerluGerbang = () => SITUS.googleClientId && SITUS.wajibMasuk && !lnAkun();
-if (_lnPerluGerbang()) document.documentElement.classList.add("ln-terkunci");
+if (_lnPerluGerbang() && !_lnAlamatBebas()) document.documentElement.classList.add("ln-terkunci");
 
 /* SOROTAN MENU yang bergeser. Header tetap di atas (sticky). Pil warna di
    belakang menu meluncur ke samping:
@@ -722,6 +725,42 @@ function lnPasangSorot() {
   periksa();
 }
 
+/* Satu penangan login Google, dipakai gerbang dan ajakan masuk di Beranda. */
+function lnPasangTombolGoogle(wadah, sesudah) {
+  lnMuatGis().then(() => {
+    google.accounts.id.initialize({
+      client_id: SITUS.googleClientId,
+      callback: (jawab) => {
+        const d = lnBukaJwt(jawab.credential);
+        lnSimpanAkun({ nama: d.name || d.email, email: d.email, foto: d.picture || "", masuk: new Date().toISOString() });
+        sesudah();
+        pasangMenu();
+        lnPasangSorot();
+        window.dispatchEvent(new Event("resize"));
+      },
+    });
+    google.accounts.id.renderButton(wadah, { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: "id", width: 260 });
+    google.accounts.id.prompt();
+  }).catch(() => {
+    wadah.innerHTML = '<span class="ln-gerbang-muat">Layanan login Google tidak bisa dimuat. Periksa koneksi lalu muat ulang halaman.</span>';
+  });
+}
+
+/* Beranda terbuka untuk semua orang. Pengunjung yang belum masuk diajak
+   mengaitkan akun Google-nya, sebab Peta, Data, dan Penerbangan menuntutnya. */
+function lnAjakMasukBeranda() {
+  const aksi = document.querySelector(".ln-hero-aksi");
+  if (!aksi || !_lnPerluGerbang()) return;
+  const k = document.createElement("div");
+  k.className = "ln-ajak-masuk";
+  k.innerHTML = `<p><span class="material-symbols-outlined">lock_open</span>
+      <span><b>Masuk dengan akun Google</b> untuk membuka Peta, Data, dan Penerbangan. Hanya nama, email, dan foto yang dipakai,
+      disimpan di browser ini saja. <a href="privasi.html">Kebijakan privasi</a></span></p>
+    <div class="ln-ajak-tombol"><span class="ln-gerbang-muat">Memuat tombol login…</span></div>`;
+  aksi.after(k);
+  lnPasangTombolGoogle(k.querySelector(".ln-ajak-tombol"), () => k.remove());
+}
+
 function lnPasangGerbang() {
   const halaman = document.body.dataset.halaman || "";
   if (!_lnPerluGerbang() || LN_HALAMAN_BEBAS.includes(halaman)) {
@@ -741,30 +780,16 @@ function lnPasangGerbang() {
       <p class="ln-gerbang-ajak">Masuk dengan akun Google untuk melanjutkan.</p>
       <div id="ln-gerbang-tombol"><span class="ln-gerbang-muat">Memuat tombol login…</span></div>
       <small>Hanya nama, email, dan foto yang dipakai, disimpan di browser ini saja.
-        <a href="privasi.html">Kebijakan privasi</a></small>
+        <a href="privasi.html">Kebijakan privasi</a> · <a href="index.html">Kembali ke Beranda</a></small>
     </div>`;
   document.body.appendChild(g);
-  lnMuatGis().then(() => {
-    google.accounts.id.initialize({
-      client_id: SITUS.googleClientId,
-      callback: (jawab) => {
-        const d = lnBukaJwt(jawab.credential);
-        lnSimpanAkun({ nama: d.name || d.email, email: d.email, foto: d.picture || "", masuk: new Date().toISOString() });
-        g.remove();
-        document.documentElement.classList.remove("ln-terkunci");
-        pasangMenu();
-        lnPasangSorot();
-        // Peta dan grafik dihitung waktu tersembunyi, ukurannya perlu disegarkan.
-        window.dispatchEvent(new Event("resize"));
-      },
-    });
-    google.accounts.id.renderButton(document.getElementById("ln-gerbang-tombol"),
-      { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: "id", width: 260 });
-    google.accounts.id.prompt();
-  }).catch(() => {
-    document.getElementById("ln-gerbang-tombol").innerHTML =
-      '<span class="ln-gerbang-muat">Layanan login Google tidak bisa dimuat. Periksa koneksi lalu muat ulang halaman.</span>';
+  lnPasangTombolGoogle(document.getElementById("ln-gerbang-tombol"), () => {
+    g.remove();
+    document.documentElement.classList.remove("ln-terkunci");
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => { pasangMenu(); lnPasangSorot(); lnPasangGerbang(); });
+document.addEventListener("DOMContentLoaded", () => {
+  pasangMenu(); lnPasangSorot(); lnPasangGerbang();
+  if (document.body.dataset.halaman === "beranda") lnAjakMasukBeranda();
+});
