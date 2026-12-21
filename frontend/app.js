@@ -391,7 +391,7 @@ const LEGENDS = {
             ["8", "#38bdf8", 0], ["10+", "transparent", 0]],
   },
   ceiling_surface: {
-    head: "Plafon, ft",
+    head: "Dasar awan, ft",
     cells: [["0", "#c026d3", 1], ["500", "#e42320", 1], ["1000", "#f5a91e", 0],
             ["3000", "#38bdf8", 0], ["10000+", "transparent", 0]],
   },

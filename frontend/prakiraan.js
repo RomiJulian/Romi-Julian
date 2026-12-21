@@ -367,13 +367,13 @@ function lnHtmlTerbang(r, now) {
     <p class="lnt-kata">${kat.kata}.</p>
     <div class="lnt-kisi">
       <div><small>Jarak pandang</small><b>${now.v == null ? "—" : angka(now.v, 1) + " km"}</b></div>
-      <div><small>Plafon awan</small><b>${lnPlafonKata(now.ceil)}</b></div>
+      <div><small>Ketinggian dasar awan</small><b>${lnPlafonKata(now.ceil)}</b></div>
       <div><small>Angin</small><b>${angka(now.w, 0)} kt</b><small>dari ${lnArah(now.d)}</small></div>
       <div><small>Hembusan</small><b>${now.g == null ? "—" : angka(now.g, 0) + " kt"}</b></div>
     </div>
     <div class="lnt-strip" title="Kategori penerbangan per jam">${depan.map((l) => l.terbang ? `<span class="${l.terbang.kelas}" title="${lnJam(l.lok)} ${r.zona.nama}: ${l.terbang.kode}"><i>${l.terbang.kode}</i><small>${lnJam(l.lok).slice(0, 2)}</small></span>` : "").join("")}</div>
     ${bandara}
-    <p class="lnp-redup">VFR baik · MVFR marginal · IFR buruk · LIFR sangat buruk. Turunan dari jarak pandang dan plafon GFS, bukan METAR atau TAF resmi.</p>
+    <p class="lnp-redup">VFR baik · MVFR marginal · IFR buruk · LIFR sangat buruk. Turunan dari jarak pandang dan ketinggian dasar awan GFS, bukan METAR atau TAF resmi.</p>
   </details>`;
 }
 

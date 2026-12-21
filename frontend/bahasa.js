@@ -54,7 +54,7 @@ const LN_KAMUS = {
   "Akumulasi Hujan 24 Jam": "24-Hour Rain Total", "Suhu": "Temperature", "Suhu 2 m": "Temperature 2 m",
   "Kelembapan": "Humidity", "Awan": "Cloud", "Tutupan Awan": "Cloud Cover", "Tekanan": "Pressure",
   "Tekanan Muka Laut": "Sea-Level Pressure", "Hembusan": "Gusts", "Hembusan Angin": "Wind Gusts",
-  "Jarak Pandang": "Visibility", "Jarak pandang": "Visibility", "Plafon Awan": "Cloud Ceiling",
+  "Jarak Pandang": "Visibility", "Jarak pandang": "Visibility", "Plafon Awan": "Cloud Ceiling", "Ketinggian Dasar Awan": "Cloud Base Height", "Ketinggian dasar awan": "Cloud base height", "Dasar awan": "Cloud base", "Ketinggian dasar awan, penerbangan": "Cloud base height, aviation", "Dasar awan tertinggi": "Highest cloud base",
   "Plafon awan": "Cloud ceiling", "Cuaca Kebakaran": "Fire Weather", "Indeks cuaca kebakaran (FFWI)": "Fire weather index (FFWI)",
   "Indeks cuaca kebakaran Fosberg": "Fosberg fire weather index",
   "Convective Available Potential Energy, bahan bakar badai": "Convective Available Potential Energy, storm fuel",
@@ -114,7 +114,9 @@ const LN_KAMUS = {
   "Sangat buruk, hanya instrumen dengan batas rendah.": "Very poor, instruments only with low minimums.",
   "VFR baik · MVFR marginal · IFR buruk · LIFR sangat buruk. Turunan dari jarak pandang dan plafon GFS, bukan METAR atau TAF resmi.":
     "VFR good · MVFR marginal · IFR poor · LIFR very poor. Derived from GFS visibility and ceiling, not an official METAR or TAF.",
-  "Plafon, ft": "Ceiling, ft",
+  "Plafon, ft": "Ceiling, ft", "Dasar awan, ft": "Cloud base, ft",
+  "VFR baik · MVFR marginal · IFR buruk · LIFR sangat buruk. Turunan dari jarak pandang dan ketinggian dasar awan GFS, bukan METAR atau TAF resmi.":
+    "VFR good · MVFR marginal · IFR poor · LIFR very poor. Derived from GFS visibility and cloud base height, not an official METAR or TAF.",
 
   // Peringatan dini
   "Peringatan dini": "Early warning", "Peringatan dini 48 jam ke depan": "Early warning for the next 48 hours",

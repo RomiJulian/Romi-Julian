@@ -210,7 +210,7 @@
           ${t ? `<span class="lnt-chip ${t.kelas}">${t.kode}</span>` : ""}</header>
         <div class="dt-bandara-kisi">
           <div>${ikon("visibility")}<small>Jarak pandang</small><b>${now.v == null ? "—" : angka(now.v, 1) + " km"}</b></div>
-          <div>${ikon("cloud")}<small>Plafon</small><b>${lnPlafonKata(now.ceil)}</b></div>
+          <div>${ikon("cloud")}<small>Dasar awan</small><b>${lnPlafonKata(now.ceil)}</b></div>
           <div>${ikon("air")}<small>Angin</small><b>${angka(now.w, 0)} kt ${lnArah(now.d)}</b></div>
           <div>${ikon("wind_power")}<small>Hembusan</small><b>${now.g == null ? "—" : angka(now.g, 0) + " kt"}</b></div>
         </div>

@@ -30,8 +30,8 @@
     <div class="ln-kepala-halaman">
       <span class="ln-label">Akun</span>
       <h1>Profil &amp; preferensi</h1>
-      <p class="ln-teks-redup">Masuk dengan akun Google untuk menampilkan nama dan fotomu di menu. Situs ini statis di
-        GitHub Pages, tanpa server, jadi profil dan preferensi disimpan di browser ini saja dan tidak dikirim ke mana pun.</p>
+      <p class="ln-teks-redup">Masuk dengan akun Google untuk menyesuaikan tampilan Peta. Pilih prakiraan yang paling sering
+        kamu cek, seperti angin atau jarak pandang. Pilihanmu akan langsung tampil setiap kali kamu membuka Peta.</p>
     </div>
 
     <div class="ln-akun">
@@ -56,11 +56,6 @@
           <div class="ln-catatan" id="catatan">Belum dipilih. Peta terbuka dengan parameter bawaannya.</div>
         </section>
 
-        <section class="ln-kartu ln-panel">
-          <h3>Tautan cepat</h3>
-          <p>Tempat-tempat yang sering dibuka saat mengurus situs ini.</p>
-          <div class="ln-tautan-daftar" id="tautan"></div>
-        </section>
       </div>
     </div>
   </main>
@@ -165,16 +160,6 @@
 
     const repoUrl = `https://github.com/${p.github}/${p.repo}`;
     $("p-github").href = repoUrl;
-
-    const situsUrl = SITUS.domain ? `https://${SITUS.domain}/` : `https://${p.github.toLowerCase()}.github.io/${p.repo}/`;
-    $("tautan").innerHTML = [
-      [repoUrl, "folder_code", "Repositori", "Kode sumber situs"],
-      [repoUrl + "/actions", "autorenew", "GitHub Actions", "Riwayat pembaruan data otomatis"],
-      ["data/output/gfs/catalog.json", "data_object", "catalog.json", "Katalog data mentah"],
-      [situsUrl, "public", "Alamat situs", situsUrl.replace("https://", "")],
-    ].map(([href, ikon, judul, ket]) => `<a href="${href}" target="_blank" rel="noopener">
-        <span class="material-symbols-outlined">${ikon}</span><span>${judul}<small>${ket}</small></span>
-        <span class="material-symbols-outlined panah">north_east</span></a>`).join("");
 
     // Pilihan parameter favorit, ditambah satu pilihan "tanpa favorit".
     const opsi = [["", { nama: "Tanpa favorit", ikon: "block" }], ...Object.entries(PARAMETER)];

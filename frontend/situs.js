@@ -110,10 +110,10 @@ const PARAMETER = {
     statistik: "Jarak pandang terjauh",
   },
   ceiling_surface: {
-    nama: "Plafon Awan", ikon: "flight", satuan: "ft",
+    nama: "Ketinggian Dasar Awan", ikon: "flight", satuan: "ft",
     ringkas: "Tinggi dasar awan terendah yang menutup langit, batas terbang visual.",
     rinci: "HGT pada level cloud ceiling, meter dikali 3,28 menjadi kaki. Di bawah 3000 kaki MVFR, di bawah 1000 kaki IFR, di bawah 500 kaki LIFR. Nilai sangat tinggi berarti langit tidak tertutup.",
-    statistik: "Plafon tertinggi",
+    statistik: "Dasar awan tertinggi",
   },
   pm25_surface: {
     nama: "PM2.5", ikon: "blur_on", satuan: "\u00b5g/m\u00b3",

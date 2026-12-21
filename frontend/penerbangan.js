@@ -148,7 +148,7 @@ function lnbKalimatTaf(b, k0) {
     if (p && p.akhir.k === l.k - 1 && p.kode === l.terbang.kode) p.akhir = l; else periode.push({ kode: l.terbang.kode, mulai: l, akhir: l });
   }
   for (const p of periode.slice(0, 3)) {
-    const sebab = (p.mulai.ceil != null && p.mulai.ceil < 3000 ? "plafon " + lnPlafonKata(p.mulai.ceil) : "") +
+    const sebab = (p.mulai.ceil != null && p.mulai.ceil < 3000 ? "dasar awan " + lnPlafonKata(p.mulai.ceil) : "") +
       (p.mulai.v != null && p.mulai.v <= 8 ? (p.mulai.ceil != null && p.mulai.ceil < 3000 ? " dan " : "") + "jarak pandang " + angka(p.mulai.v, 1) + " km" : "");
     bag.push(`<b>${p.kode}</b> sekitar ${lnJam(p.mulai.lok)}–${lnJam(new Date(p.akhir.lok.getTime() + p.akhir.dt * 3600000))} ${z}${sebab ? " karena " + sebab : ""}.`);
   }
@@ -216,7 +216,7 @@ function lnbBriefing() {
     ${baris("Hembusan", (x) => sel(x.g == null ? "—" : angka(x.g, 0), x.g >= 25 ? "pb-jelek" : ""))}
     ${baris("Silang", (x) => { const t = lnbLandasTerbaik(x, b.landas); const s = t ? Math.abs(t.terbaik.silangG) : null; return sel(s == null ? "—" : angka(s, 0), s >= 15 ? "pb-jelek" : s >= 10 ? "pb-sedang" : ""); })}
     ${baris("Vis km", (x) => sel(x.v == null ? "—" : x.v >= 10 ? "10+" : angka(x.v, 1), x.v != null && x.v < 4.8 ? "pb-jelek" : x.v != null && x.v <= 8 ? "pb-sedang" : ""))}
-    ${baris("Plafon ft", (x) => sel(x.ceil == null || x.ceil >= 30000 ? "—" : angka(Math.round(x.ceil / 100) * 100, 0), x.ceil != null && x.ceil < 1000 ? "pb-jelek" : x.ceil != null && x.ceil <= 3000 ? "pb-sedang" : ""))}
+    ${baris("Dasar awan ft", (x) => sel(x.ceil == null || x.ceil >= 30000 ? "—" : angka(Math.round(x.ceil / 100) * 100, 0), x.ceil != null && x.ceil < 1000 ? "pb-jelek" : x.ceil != null && x.ceil <= 3000 ? "pb-sedang" : ""))}
     ${baris("Hujan mm", (x) => sel(x.r == null || x.r < 0.1 ? "" : angka(x.r, 1), x.r >= 10 ? "pb-jelek" : x.r >= 2 ? "pb-sedang" : ""))}
     ${baris("Cuaca", (x) => sel(lnbCuacaKode(x).kode, lnbCuacaKode(x).ts ? "pb-jelek" : ""))}
     ${baris("QNH", (x) => sel(x.p == null ? "—" : Math.round(x.p)))}
@@ -249,7 +249,7 @@ function lnbBriefing() {
         </div>
         <div class="pb-kisi">
           <div><small>Jarak pandang</small><b>${l.v == null ? "—" : l.v >= 10 ? "≥10 km" : angka(l.v, 1) + " km"}</b></div>
-          <div><small>Plafon awan</small><b>${lnPlafonKata(l.ceil)}</b><small>tutupan ${angka(l.c, 0)}%</small></div>
+          <div><small>Ketinggian dasar awan</small><b>${lnPlafonKata(l.ceil)}</b><small>tutupan ${angka(l.c, 0)}%</small></div>
           <div><small>Suhu / titik embun</small><b>${angka(l.t, 0)}° / ${angka(td, 0)}°</b>${l.t != null && td != null && l.t - td < 2 ? `<small class="pb-jelek">selisih kecil, rawan kabut</small>` : `<small>selisih ${angka(l.t - td, 0)}°</small>`}</div>
           <div><small>QNH ≈ tekanan muka laut</small><b>${l.p == null ? "—" : Math.round(l.p) + " hPa"}</b></div>
           <div><small>Hujan</small><b>${l.r == null ? "—" : angka(l.r, 1) + " mm/jam"}</b><small>${cw.kode || "tanpa cuaca"}</small></div>
@@ -282,7 +282,7 @@ const LNB_LAPIS = [
   ["storm_potential", "Potensi badai (CAPE)", "thunderstorm"],
   ["rain_surface", "Hujan", "rainy"],
   ["visibility_surface", "Jarak pandang", "visibility"],
-  ["ceiling_surface", "Plafon awan", "cloud"],
+  ["ceiling_surface", "Ketinggian dasar awan", "cloud"],
   ["gust_surface", "Hembusan angin", "air"],
   ["cloud_surface", "Tutupan awan", "filter_drama"],
 ];
@@ -326,7 +326,7 @@ function lnbIsiPopup(b) {
     <div class="pbm-pop-kisi">
       <div><small>Angin</small><b>${lnbAnginKata(l)}</b></div>
       <div><small>Jarak pandang</small><b>${lnbVisKata(l)}</b></div>
-      <div><small>Plafon</small><b>${lnbPlafonFt(l)}</b></div>
+      <div><small>Dasar awan</small><b>${lnbPlafonFt(l)}</b></div>
       <div><small>QNH</small><b>${l.p == null ? "—" : Math.round(l.p) + " hPa"}</b></div>
     </div>
     <small class="pbm-pop-waktu">Prakiraan ${lnJam(l.lok)} ${b.r.zona.nama} · turunan model, bukan METAR resmi</small>
