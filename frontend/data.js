@@ -86,10 +86,12 @@
     "Kota Gorontalo", "Kabupaten Mamuju", "Kota Ambon", "Kota Ternate",
     "Kota Jayapura", "Kabupaten Manokwari", "Kota Sorong"];
 
-  lnAmbilTitik().then((titik) => {
+  Promise.all([lnAmbilTitik(), fetch("data/bandara.json").then((r) => r.json()).catch(() => [])]).then(([titik, daftarBandara]) => {
+    // Tab Bandara cukup bandara utama; semua 226 bandara ada di halaman Penerbangan.
+    const utama = new Set(daftarBandara.filter((b) => b.kelas === "utama").map((b) => b.icao));
     const rangkum = titik.places.map((_, i) => lnRingkasTempat(titik, i));
     const semua = rangkum.filter((r) => !r.icao);
-    const bandara = rangkum.filter((r) => r.icao);
+    const bandara = rangkum.filter((r) => r.icao && (!utama.size || utama.has(r.icao)));
     const jumlahHari = Math.min(...semua.map((r) => r.hari.length));
     let pilih = 0;
 

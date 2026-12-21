@@ -622,6 +622,9 @@ function lnHitungSemua() {
   if (lnSemuaPeringatan || !lnTitik) return lnSemuaPeringatan;
   lnSemuaPeringatan = [];
   lnTitik.places.forEach((p, i) => {
+    // Bandara dilewati: 226 bandara menumpuk dengan kota di sekitarnya.
+    // Bahaya per bandara ada di halaman Penerbangan.
+    if (p[3]) return;
     const r = lnRingkasTempat(lnTitik, i);
     const ev = lnPeringatanDini(r);
     if (ev.length) lnSemuaPeringatan.push({ i, nama: p[0], lat: p[1], lon: p[2], icao: p[3], zona: r.zona, ev, puncak: ev[0].tingkat });
@@ -669,15 +672,18 @@ function lnGambarLonceng() {
       <button type="button" data-t="2" class="lnw-chip--2 ${lnSaringan === 2 ? "aktif" : ""}">Siaga ${jumlah[2]}</button>
       <button type="button" data-t="1" class="lnw-chip--1 ${lnSaringan === 1 ? "aktif" : ""}">Waspada ${jumlah[1]}</button>
     </div>
-    <label class="lnw-alarm"><input type="checkbox" id="lnw-alarm" ${alarm ? "checked" : ""}/>
-      <span>${lnIkon(alarm ? "alarm_on" : "alarm")} Alarm untuk lokasiku<small>Bunyi dan notifikasi bila ada Siaga atau Awas di lokasimu dalam 12 jam. Bekerja selama situs ini terbuka.</small></span></label>
+    <label class="lnw-alarm" title="Bunyi dan notifikasi bila ada Siaga atau Awas di lokasimu dalam 12 jam. Bekerja selama situs ini terbuka.">
+      ${lnIkon(alarm ? "alarm_on" : "alarm")}<span>Alarm untuk lokasiku</span>
+      <input type="checkbox" role="switch" id="lnw-alarm" ${alarm ? "checked" : ""}/></label>
+    <div class="lnw-gulir">
     <ol class="lnw-daftar">${tampil.map((x) => `
       <li><button type="button" data-i="${x.i}">
         <span class="lnw-chip lnw-chip--${x.puncak}">${LN_TINGKAT[x.puncak]}</span>
         <span class="lnw-isi"><b>${x.nama.replace(/^(Kabupaten|Kota) /, "")}${x.icao ? " · " + x.icao : ""}</b>
           <small>${x.ev.slice(0, 2).map((e) => `${lnIkon(e.ikon)}${e.judul}, ${lnRentangJam(e, x.zona)}`).join("<br>")}</small></span>
       </button></li>`).join("") || '<li class="lnp-redup" style="padding:12px">Tidak ada peringatan.</li>'}</ol>
-    <p class="lnw-catatan">Dihitung dari prakiraan GFS dengan ambang umum, bukan peringatan resmi. Untuk keputusan keselamatan selalu ikuti BMKG dan BPBD setempat.</p>`;
+    <p class="lnw-catatan">Dihitung dari prakiraan GFS dengan ambang umum, bukan peringatan resmi. Untuk keputusan keselamatan selalu ikuti BMKG dan BPBD setempat.</p>
+    </div>`;
   panel.querySelector(".lnw-tutup").onclick = () => { panel.hidden = true; document.getElementById("lnw-tombol")?.classList.remove("buka"); };
   panel.querySelectorAll(".lnw-saring button").forEach((b) => b.onclick = () => { lnSaringan = +b.dataset.t; lnGambarLonceng(); });
   panel.querySelectorAll(".lnw-daftar button").forEach((b) => b.onclick = () => {

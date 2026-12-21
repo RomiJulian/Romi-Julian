@@ -1463,3 +1463,182 @@ html:not(.peta-siang) .lng { background: var(--ln-kaca) !important; }
   .pb-form label { flex: 1 1 40%; }
   .pb-form .ln-tombol { width: 100%; justify-content: center; }
 }
+
+/* ===== PERINGATAN DINI: SATU AREA GULIR, ALARM JADI SAKLAR SATU BARIS (21 Des) =====
+   Dulu kotak alarm memakan tinggi panel sehingga daftar tidak kelihatan saat
+   digulir, dan catatan kaki menabrak legenda. Sekarang daftar dan catatan
+   berada di satu area gulir, alarm cukup satu baris dengan saklar. */
+.lnw-panel { top: 276px; bottom: 168px; max-height: none; height: auto; }
+.lnw-panel header { flex: none; }
+.lnw-saring { flex: none; padding: 10px 14px 4px; }
+.lnw-alarm { flex: none; align-items: center; gap: 8px; margin: 6px 14px 6px; padding: 7px 10px; font-size: 12px; }
+.lnw-alarm > span:not(.material-symbols-outlined) { flex: 1; display: block; text-align: left; }
+.lnw-alarm > .material-symbols-outlined { flex: none; }
+.lnw-alarm input[role="switch"] { appearance: none; -webkit-appearance: none; width: 32px; height: 18px; margin: 0; border-radius: 999px; background: rgba(255,255,255,.22); position: relative; cursor: pointer; transition: background .2s; }
+.lnw-alarm input[role="switch"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.lnw-alarm input[role="switch"]:checked { background: #0d9488; }
+.lnw-alarm input[role="switch"]:checked::after { transform: translateX(14px); }
+.lnw-gulir { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; border-top: 1px solid rgba(255,255,255,.06); }
+.lnw-gulir .lnw-daftar { overflow: visible; flex: none; margin: 4px 0 0; }
+.lnw-gulir .lnw-catatan { border-top: 1px solid rgba(255,255,255,.06); margin-top: 6px; }
+@media (max-width: 640px) {
+  .lnw-panel { top: 96px; bottom: auto; max-height: 68vh; }
+}
+
+/* ===================== PENERBANGAN: PETA STASIUN (21 Des) =====================
+   Daftar stasiun di kiri, peta di kanan, lencana badai kiri atas, lapisan
+   kanan atas, legenda kiri bawah. Penanda: lingkaran berwarna kategori dengan
+   ikon pesawat, bandara utama lebih besar. */
+.pbm {
+  display: grid; grid-template-columns: 360px minmax(0, 1fr); height: min(760px, calc(100vh - 130px)); min-height: 560px;
+  margin: 18px 0; border: 0.7px solid var(--ln-garis); border-radius: 18px; overflow: hidden; background: #fff;
+  box-shadow: 0 10px 30px rgba(15,23,42,.06);
+}
+.pbm-sisi { display: flex; flex-direction: column; min-height: 0; border-right: 0.7px solid var(--ln-garis); background: #fff; }
+.pbm-cari { display: flex; align-items: center; gap: 8px; margin: 14px 14px 10px; padding: 0 12px; border: 1px solid #d5dbe3; border-radius: 12px; background: #f8fafc; }
+.pbm-cari:focus-within { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,.15); }
+.pbm-cari .material-symbols-outlined { color: #64748b; font-size: 20px; }
+.pbm-cari input { flex: 1; min-width: 0; border: 0; background: none; padding: 11px 0; font: 400 14px "Geologica", sans-serif; color: #0f172a; outline: none; }
+.pbm-saring { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px; }
+.pbm-saring button, .pbm-waktu button {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d5dbe3; background: #fff; color: #334155;
+  border-radius: 10px; padding: 6px 10px; font: 500 12.5px "Geologica", sans-serif; cursor: pointer;
+}
+.pbm-saring button b { font-weight: 600; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: #eef2f6; color: #334155; }
+.pbm-saring button.aktif { background: #0f172a; border-color: #0f172a; color: #fff; }
+.pbm-saring button.aktif b { background: rgba(255,255,255,.18); color: #fff; }
+.pbm-chip--vfr b { background: #dcfce7 !important; color: #15803d !important; }
+.pbm-chip--mvfr b { background: #dbeafe !important; color: #1d4ed8 !important; }
+.pbm-chip--ifr b { background: #fee2e2 !important; color: #b91c1c !important; }
+.pbm-chip--lifr b { background: #fae8ff !important; color: #a21caf !important; }
+.pbm-chip--vfr.aktif { background: #16a34a !important; border-color: #16a34a !important; }
+.pbm-chip--mvfr.aktif { background: #2563eb !important; border-color: #2563eb !important; }
+.pbm-chip--ifr.aktif { background: #dc2626 !important; border-color: #dc2626 !important; }
+.pbm-chip--lifr.aktif { background: #c026d3 !important; border-color: #c026d3 !important; }
+.pbm-saring button[class*="pbm-chip--"].aktif b { background: rgba(255,255,255,.25) !important; color: #fff !important; }
+.pbm-waktu { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 10px 14px 0; }
+.pbm-waktu button { padding: 4px 9px; font-size: 12px; border-radius: 999px; }
+.pbm-waktu button.aktif { background: #0d9488; border-color: #0d9488; color: #fff; }
+.pbm-waktu small { width: 100%; color: #64748b; font-size: 11.5px; margin-top: 2px; }
+.pbm-kepala { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; border-bottom: 0.7px solid var(--ln-garis); }
+.pbm-kepala b { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #475569; }
+.pbm-kepala small { color: #64748b; font-size: 12px; }
+.pbm-kepala select { margin-left: auto; border: 1px solid #d5dbe3; border-radius: 8px; padding: 4px 6px; font: 400 12px "Geologica", sans-serif; color: #334155; background: #fff; }
+.pbm-daftar { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
+.pbm-daftar button {
+  width: 100%; display: flex; gap: 10px; text-align: left; border: 0; background: none; padding: 10px 14px 10px 10px;
+  cursor: pointer; font-family: "Geologica", sans-serif; color: #0f172a; border-bottom: 0.7px solid #eef2f6;
+}
+.pbm-daftar button:hover { background: #f8fafc; }
+.pbm-daftar button.aktif { background: #ecfdf9; }
+.pbm-garis { width: 4px; border-radius: 4px; flex: none; background: #cbd5e1; }
+.pbm-garis--vfr { background: #16a34a; } .pbm-garis--mvfr { background: #2563eb; } .pbm-garis--ifr { background: #dc2626; } .pbm-garis--lifr { background: #c026d3; }
+.pbm-isi { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.pbm-baris1 { display: flex; align-items: center; gap: 6px; }
+.pbm-baris1 b { font-size: 14px; letter-spacing: .05em; }
+.pbm-baris1 small { color: #64748b; font-size: 11.5px; }
+.pbm-baris1 em { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #0f766e; background: #ccfbf1; padding: 1px 6px; border-radius: 5px; }
+.pbm-baris1 .lnt-chip { margin-left: auto; }
+.pbm-muat { margin-left: auto; font-size: 11px; color: #94a3b8; }
+.pbm-nama { font-size: 12.5px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbm-baris3 { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: #334155; font-variant-numeric: tabular-nums; }
+.pbm-baris3 > span { display: inline-flex; align-items: center; gap: 2px; }
+.pbm-baris3 .material-symbols-outlined { font-size: 14px; color: #94a3b8; }
+.pbm-kosong { padding: 24px 16px; text-align: center; color: #64748b; font-size: 13px; }
+
+.pbm-peta-bungkus { position: relative; min-height: 0; isolation: isolate; }
+.pbm-peta { position: absolute; inset: 0; z-index: 0; background: #e5e7eb; }
+.pbm-ts, .pbm-lapis-tombol, .pbm-lapis-panel, .pbm-legenda { position: absolute; z-index: 500; font-family: "Geologica", sans-serif; }
+.pbm-ts {
+  left: 14px; top: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid #fed7aa; background: #fff7ed; color: #c2410c; font: 600 13px "Geologica", sans-serif; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12);
+}
+.pbm-ts .material-symbols-outlined { font-size: 18px; }
+.pbm-ts b { padding: 1px 8px; border-radius: 999px; background: #ffedd5; }
+.pbm-ts.aktif { background: #ea580c; color: #fff; border-color: #ea580c; }
+.pbm-ts.aktif b { background: rgba(255,255,255,.25); }
+.pbm-ts.nol { border-color: #d5dbe3; background: #fff; color: #64748b; }
+.pbm-ts.nol b { background: #eef2f6; }
+.pbm-lapis-tombol { right: 14px; top: 92px; width: 44px; height: 44px; border-radius: 10px; border: 0; background: #fff; color: #334155; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: grid; place-items: center; }
+.pbm-lapis-tombol.aktif { background: #0f172a; color: #fff; }
+.pbm-lapis-panel { right: 66px; top: 92px; width: 230px; padding: 12px 14px; border-radius: 12px; background: #fff; box-shadow: 0 12px 30px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #0f172a; }
+.pbm-lapis-panel[hidden] { display: none; }
+.pbm-lapis-panel b { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #64748b; margin-top: 6px; }
+.pbm-lapis-panel b:first-child { margin-top: 0; }
+.pbm-lapis-panel label { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 3px 0; }
+.pbm-lapis-panel input { accent-color: #0d9488; margin: 0; }
+.pbm-lapis-panel .material-symbols-outlined { font-size: 17px; color: #64748b; }
+.pbm-peta-bungkus .leaflet-top.leaflet-right { top: 0; }
+.pbm-peta-bungkus .leaflet-control-zoom { margin: 14px 14px 0 0; border: 0; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+
+.pbm-legenda { left: 14px; bottom: 14px; width: 330px; max-width: calc(100% - 28px); background: #fff; border-radius: 14px; box-shadow: 0 8px 26px rgba(0,0,0,.16); overflow: hidden; }
+.pbm-legenda > button { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 11px 14px; font: 600 14px "Geologica", sans-serif; color: #0f172a; cursor: pointer; border-bottom: 0.7px solid var(--ln-garis); }
+.pbm-legenda > button .material-symbols-outlined { font-size: 19px; color: #0d9488; }
+.pbm-panah { margin-left: auto; color: #64748b !important; transition: transform .2s; }
+.pbm-legenda-tutup .pbm-panah { transform: rotate(180deg); }
+.pbm-legenda-tutup .pbm-legenda-isi { display: none; }
+.pbm-legenda-tutup .pbm-legenda > button { border-bottom: 0; }
+.pbm-legenda-isi { padding: 8px 14px 12px; max-height: 300px; overflow-y: auto; }
+.pbm-legenda-isi b { display: block; margin: 8px 0 4px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #64748b; }
+.pbm-legenda-isi p { margin: 3px 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #334155; flex-wrap: wrap; }
+.pbm-legenda-isi .lnt-chip { min-width: 44px; text-align: center; }
+.pbm-lapis-aktif:empty { display: none; }
+.pbm-lapis-aktif { padding-top: 6px; border-top: 0.7px solid #eef2f6; }
+.pbm-lapis-aktif .material-symbols-outlined { font-size: 16px; color: #0d9488; }
+.pbm-lapis-aktif a, .pbm-resmi a { color: #0d9488; font-weight: 500; }
+.pbm-resmi { font-size: 11.5px !important; color: #64748b !important; }
+
+.pbm-tanda {
+  position: relative; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); background: #94a3b8; color: #fff; box-sizing: border-box; transition: transform .15s;
+}
+.pbm-tanda .material-symbols-outlined { font-size: 11px; font-variation-settings: "FILL" 1; transform: rotate(45deg); }
+.pbm-tanda--utama { width: 26px; height: 26px; }
+.pbm-tanda--utama .material-symbols-outlined { font-size: 15px; }
+.pbm-tanda--vfr { background: #16a34a; } .pbm-tanda--mvfr { background: #2563eb; } .pbm-tanda--ifr { background: #dc2626; } .pbm-tanda--lifr { background: #c026d3; }
+.pbm-tanda.aktif { transform: scale(1.35); box-shadow: 0 0 0 3px #0f172a, 0 2px 8px rgba(0,0,0,.4); }
+.pbm-tanda:hover { transform: scale(1.2); }
+.pbm-petir { position: absolute; right: -8px; top: -9px; font-style: normal; font-size: 12px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.pbm-petir--lepas { position: static; }
+.pbm-contoh { display: inline-grid; }
+.pbm-gelap .pbm-tanda { border-color: #0f172a; }
+
+.pbm-popup .leaflet-popup-content-wrapper { border-radius: 14px; }
+.pbm-popup .leaflet-popup-content { margin: 12px 14px; font-family: "Geologica", sans-serif; }
+.pbm-pop { display: flex; flex-direction: column; gap: 4px; color: #0f172a; }
+.pbm-pop header { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.pbm-pop header small { color: #64748b; }
+.pbm-pop header .lnt-chip { margin-left: auto; }
+.pbm-pop > b { font-size: 14px; }
+.pbm-pop > small { color: #64748b; font-size: 12px; }
+.pbm-pop code { margin: 6px 0 2px; padding: 8px 10px; border-radius: 8px; background: #0f172a; color: #5eead4; font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.5; white-space: normal; word-break: break-word; }
+.pbm-pop-kisi { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+.pbm-pop-kisi div { padding: 6px 8px; border-radius: 8px; background: #f1f5f9; }
+.pbm-pop-kisi small { display: block; font-size: 10.5px; color: #64748b; }
+.pbm-pop-kisi b { font-size: 13px; font-weight: 600; }
+.pbm-pop-waktu { font-size: 10.5px !important; color: #94a3b8 !important; margin-top: 2px; }
+.pbm-pop-tombol { margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; padding: 8px 12px; background: #0d9488; color: #fff; font: 500 13px "Geologica", sans-serif; cursor: pointer; }
+.pbm-pop-tombol .material-symbols-outlined { font-size: 17px; }
+
+@media (max-width: 900px) {
+  .pbm { grid-template-columns: 1fr; grid-template-rows: 56vh auto; height: auto; min-height: 0; }
+  .pbm-peta-bungkus { order: -1; height: 56vh; }
+  .pbm-sisi { border-right: 0; border-top: 0.7px solid var(--ln-garis); }
+  .pbm-daftar { max-height: 60vh; }
+  .pbm-legenda { width: auto; right: 64px; }
+  .pbm-legenda-isi { max-height: 30vh; }
+  .pbm-ts { font-size: 12px; padding: 6px 10px; }
+}
+.pbm { scroll-margin-top: 96px; }
+.pbm-legenda-isi p { flex-wrap: nowrap; align-items: flex-start; }
+.pbm-l { flex: none; width: 52px; display: flex; justify-content: center; }
+.pbm-legenda-isi .lnt-chip { margin: 0; }
+.pbm-lapis-aktif, .pbm-resmi { display: block !important; }
+.pbm-sisi, .pbm-peta-bungkus { min-width: 0; }
+@media (max-width: 900px) {
+  .pbm { grid-template-columns: minmax(0, 1fr); }
+  .pbm-saring button { padding: 5px 8px; font-size: 12px; }
+}
+.pb-angin, .pb-kisi { min-width: 0; }
+@media (max-width: 1000px) { .pb-dua, .pb-rute-dua { grid-template-columns: minmax(0, 1fr); } }

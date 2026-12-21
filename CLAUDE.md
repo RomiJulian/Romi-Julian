@@ -189,9 +189,13 @@ NOMADS membatasi sekitar 120 permintaan per menit. `unduh.py` menjaga jeda
 sekitar 30 sampai 45 menit. Velocity JSON angin ditipiskan ke 0,5 derajat
 (`lompat=2`) supaya keluarannya tetap jauh di bawah batas 1 GB Pages.
 
-Selain 514 kota, `titik.json` memuat 25 bandara dari
-`frontend/data/bandara.json`. Tempat bandara punya elemen keempat, kode ICAO,
-`[nama, lat, lon, icao]`. Halaman Data memisahkan keduanya dengan `r.icao`.
+Selain 514 kota, `titik.json` memuat 226 bandara dari
+`frontend/data/bandara.json` (OurAirports, domain publik: semua bandara besar
+dan sedang, plus bandara kecil berjadwal atau berstatus "Airport"). Tempat
+bandara punya elemen keempat, kode ICAO, `[nama, lat, lon, icao]`. Halaman
+Data memisahkan keduanya dengan `r.icao` dan hanya menampilkan bandara
+berkunci `"kelas": "utama"` (25 bandara). Lonceng peringatan di peta
+melewati bandara, sebab kota di sekitarnya sudah mewakili.
 
 ## GPS, kisi_titik.bin
 
@@ -225,12 +229,16 @@ plafon" dengan sekitar 65617 kaki, jadi nilai di atas 30000 kaki dibaca
 `lnKategoriTerbang()`.
 
 Halaman `penerbangan.html` (`penerbangan.js`, global berawalan `lnb`/`LNB_`,
-gaya `.pb-*` di `situs.css`) adalah terapan aspek penerbangan: papan status 25
-bandara, ringkasan gaya METAR dan TAF yang DISUSUN dari model, angin silang per
+gaya `.pb-*` dan `.pbm-*` di `situs.css`) adalah terapan aspek penerbangan:
+peta stasiun 226 bandara (daftar dengan pencarian dan saringan kategori di
+kiri, penanda berwarna, lencana potensi badai, lapisan cuaca dari gambar
+katalog, legenda),  ringkasan gaya METAR dan TAF yang DISUSUN dari model, angin silang per
 ujung landasan, tabel 48 jam, dan briefing cuaca rute (sampel tiap sekitar 50
 km di lintasan lingkaran besar). Nomor landasan ada di kunci `landas` pada
 `frontend/data/bandara.json`; pipeline hanya membaca icao, nama, lat, lon,
-jadi kunci itu aman. Teks halaman ini WAJIB tetap menyebut bahwa ini bukan
+jadi kunci itu aman (kunci lain: `iata`, `elev`, `kelas`). Bandara yang belum
+ada di `titik.json` karena workflow belum jalan diambil dari `kisi_titik.bin`
+oleh `lnbLengkapi()`. Teks halaman ini WAJIB tetap menyebut bahwa ini bukan
 METAR, TAF, atau SIGMET resmi dan merujuk BMKG serta AIP.
 
 ## Kualitas udara dan kebakaran

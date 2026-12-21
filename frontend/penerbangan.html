@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Penerbangan · Langit Nusantara</title>
   <link rel="canonical" href="https://cuacanusantara.my.id/penerbangan.html" />
-  <meta name="description" content="Cuaca penerbangan Indonesia dari model GFS: kategori VFR sampai LIFR di 25 bandara utama, angin silang di landasan, jarak pandang, plafon awan, potensi badai petir, dan briefing cuaca rute antarbandara." />
+  <meta name="description" content="Cuaca penerbangan Indonesia dari model GFS: kategori VFR sampai LIFR di 226 bandara Indonesia, angin silang di landasan, jarak pandang, plafon awan, potensi badai petir, dan briefing cuaca rute antarbandara." />
   <meta property="og:url" content="https://cuacanusantara.my.id/penerbangan.html" />
   <meta property="og:title" content="Penerbangan · Langit Nusantara" />
   <meta property="og:type" content="website" />
@@ -32,7 +32,7 @@
 
   <!-- ============================================================
        METEOROLOGI TERAPAN, ASPEK PENERBANGAN
-       Semua angka diturunkan dari titik.json (deret per jam 25 bandara)
+       Semua angka diturunkan dari titik.json (deret per jam tiap bandara)
        dan kisi_titik.bin (sel 0,25 derajat sepanjang rute). Logikanya di
        penerbangan.js. Ini turunan model, BUKAN METAR, TAF, atau SIGMET
        resmi, dan teks halaman wajib tetap mengatakannya.
@@ -53,20 +53,46 @@
         navigasi. Untuk operasi penerbangan gunakan informasi resmi BMKG (aviation.bmkg.go.id) dan AIP Indonesia.</p>
     </div>
 
-    <!-- PAPAN BANDARA -->
-    <section class="pb-kotak">
-      <div class="dt-kotak-kepala">
-        <h2><span class="material-symbols-outlined">flight_takeoff</span> Papan kondisi bandara</h2>
-        <div class="pb-waktu" id="pb-waktu" role="tablist" aria-label="Waktu papan"></div>
+    <!-- PETA STASIUN BANDARA: daftar kiri, peta kanan, gaya peta stasiun penerbangan -->
+    <section class="pbm" id="pb-stasiun" aria-label="Peta stasiun bandara">
+      <aside class="pbm-sisi">
+        <label class="pbm-cari"><span class="material-symbols-outlined">search</span>
+          <input id="pbm-cari" type="search" placeholder="Cari kode ICAO/IATA, bandara, atau kota…" autocomplete="off" /></label>
+        <div class="pbm-saring" id="pbm-saring" aria-label="Saring kategori"></div>
+        <div class="pbm-waktu" id="pb-waktu" role="tablist" aria-label="Waktu prakiraan"></div>
+        <div class="pbm-kepala">
+          <b>Stasiun</b><small id="pbm-jumlah"></small>
+          <select id="pbm-urut" aria-label="Urutkan">
+            <option value="utama">Utama dulu</option>
+            <option value="buruk">Terburuk dulu</option>
+            <option value="icao">Kode ICAO</option>
+          </select>
+        </div>
+        <ol class="pbm-daftar" id="pbm-daftar"><li class="pbm-kosong">Memuat…</li></ol>
+      </aside>
+      <div class="pbm-peta-bungkus">
+        <div class="pbm-peta" id="pb-peta" aria-label="Peta bandara"></div>
+        <button type="button" class="pbm-ts" id="pbm-ts" title="Tampilkan hanya bandara dengan potensi badai petir"></button>
+        <button type="button" class="pbm-lapis-tombol" id="pbm-lapis-tombol" title="Peta dasar dan lapisan cuaca"><span class="material-symbols-outlined">layers</span></button>
+        <div class="pbm-lapis-panel" id="pbm-lapis-panel" hidden></div>
+        <div class="pbm-legenda">
+          <button type="button" id="pbm-legenda-tombol"><span class="material-symbols-outlined">info</span> Legenda <span class="material-symbols-outlined pbm-panah">expand_more</span></button>
+          <div class="pbm-legenda-isi">
+            <b>Penanda bandara</b>
+            <p><span class="pbm-l"><span class="pbm-tanda pbm-tanda--vfr pbm-tanda--utama pbm-contoh"><span class="material-symbols-outlined">flight</span></span></span><span>Bandara utama</span></p>
+            <p><span class="pbm-l"><span class="pbm-tanda pbm-tanda--vfr pbm-contoh"><span class="material-symbols-outlined">flight</span></span></span><span>Bandara lain</span></p>
+            <p><span class="pbm-l"><i class="pbm-petir pbm-petir--lepas">⚡</i></span><span>Potensi badai petir (CAPE ≥ 1.500 J/kg dan hujan ≥ 2 mm/jam)</span></p>
+            <b>Kategori cuaca penerbangan</b>
+            <p><span class="pbm-l"><span class="lnt-chip t-vfr">VFR</span></span><span>plafon &gt; 3.000 ft dan jarak pandang &gt; 8 km</span></p>
+            <p><span class="pbm-l"><span class="lnt-chip t-mvfr">MVFR</span></span><span>plafon 1.000–3.000 ft atau 4,8–8 km</span></p>
+            <p><span class="pbm-l"><span class="lnt-chip t-ifr">IFR</span></span><span>plafon 500–1.000 ft atau 1,6–4,8 km</span></p>
+            <p><span class="pbm-l"><span class="lnt-chip t-lifr">LIFR</span></span><span>plafon &lt; 500 ft atau &lt; 1,6 km</span></p>
+            <p class="pbm-lapis-aktif" id="pbm-lapis-aktif"></p>
+            <p class="pbm-resmi">SIGMET, abu vulkanik, dan NOTAM resmi:
+              <a href="https://web-aviation.bmkg.go.id/" target="_blank" rel="noopener">BMKG Aviation</a></p>
+          </div>
+        </div>
       </div>
-      <div class="pb-papan-bungkus">
-        <div class="pb-peta" id="pb-peta" aria-label="Peta bandara"></div>
-        <div class="pb-papan" id="pb-papan"><div class="dt-kosong">Memuat…</div></div>
-      </div>
-      <p class="pb-ket"><span class="lnt-chip t-vfr">VFR</span> plafon &gt;3.000 ft dan jarak pandang &gt;8 km ·
-        <span class="lnt-chip t-mvfr">MVFR</span> plafon 1.000–3.000 ft atau 4,8–8 km ·
-        <span class="lnt-chip t-ifr">IFR</span> 500–1.000 ft atau 1,6–4,8 km ·
-        <span class="lnt-chip t-lifr">LIFR</span> di bawahnya. Klik baris untuk briefing bandara.</p>
     </section>
 
     <!-- BRIEFING BANDARA -->

@@ -1,9 +1,10 @@
 /* =====================================================================
    PENERBANGAN, METEOROLOGI TERAPAN
    Halaman penerbangan.html. Sumbernya sama dengan panel kota:
-   - titik.json, deret per jam 25 bandara (tempat yang membawa kode ICAO),
-     diringkas lnRingkasTempat() di situs.js;
-   - data/bandara.json, nama dan arah landasan (kunci "landas");
+   - data/bandara.json, 226 bandara (nama, IATA, elevasi, kelas, landasan);
+   - titik.json, deret per jam tiap bandara (tempat yang membawa kode ICAO),
+     diringkas lnRingkasTempat() di situs.js. Bandara yang belum ada di
+     titik.json diambil dari kisi_titik.bin (lnbLengkapi);
    - kisi_titik.bin lewat lnAmbilSel(), untuk titik titik di sepanjang rute.
    Semua nama global berawalan lnb/LNB_ supaya tidak bentrok dengan situs.js.
    Ini turunan model, BUKAN METAR/TAF/SIGMET resmi.
@@ -197,7 +198,7 @@ function lnbTabelLandas(b, l) {
 }
 
 function lnbBriefing() {
-  const b = lnbDaftar.find((x) => x.icao === lnbPilihan) || lnbDaftar[0];
+  const b = lnbDaftar.find((x) => x.icao === lnbPilihan && x.r);
   if (!b) return;
   const k0 = lnbIndeks(b.r, lnbGeser), l = b.r.langkah[k0];
   const kat = l.terbang, td = lnbEmbun(l.t, l.h), cw = lnbCuacaKode(l);
@@ -227,7 +228,7 @@ function lnbBriefing() {
         <div>
           <span class="pb-icao">${b.icao}</span>
           <h3>${lnAman(b.pendek)}</h3>
-          <small>${lnAman(b.kota)} · ${b.lat.toFixed(3)}°, ${b.lon.toFixed(3)}° · ${z} · Landasan ${b.landas.join(", ")}</small>
+          <small>${lnAman(b.kota)} · ${b.lat.toFixed(3)}°, ${b.lon.toFixed(3)}° · ${z} ${b.landas.length ? " · Landasan " + b.landas.join(", ") : ""}${b.elev != null ? " · Elevasi " + angka(b.elev, 0) + " ft" : ""}</small>
         </div>
         <div class="pb-brief-kat">
           ${kat ? `<span class="lnt-chip ${kat.kelas} pb-kat-besar">${kat.kode}</span><small>${kat.kata}</small>` : ""}
@@ -269,69 +270,214 @@ function lnbBriefing() {
   if (kiniEl) kiniEl.closest(".pb-jam-gulir").scrollLeft = Math.max(0, kiniEl.offsetLeft - 120);
 }
 
-function lnbPapan() {
-  const waktuIso = lnbDaftar[0].r.langkah[lnbIndeks(lnbDaftar[0].r, lnbGeser)].iso;
-  $b("pb-waktu").innerHTML = LNB_GESER.map((j) => `<button type="button" role="tab" data-j="${j}" class="${j === lnbGeser ? "aktif" : ""}">${j === 0 ? "Sekarang" : "+" + j + " jam"}</button>`).join("")
-    + `<small>${wib(waktuIso, "tanggal")}, ${wib(waktuIso, "jam")}</small>`;
-  $b("pb-waktu").querySelectorAll("button").forEach((x) => x.onclick = () => { lnbGeser = +x.dataset.j; lnbPapan(); lnbBriefing(); });
+/* ---------- peta stasiun, gaya peta stasiun penerbangan ---------- */
+let lnbSaring = "semua", lnbCari = "", lnbUrut = "utama", lnbKatalog = null, lnbLapisAktif = "", lnbGambarLapis = null, lnbAlas = null;
+const LNB_ALAS = {
+  terang: ["Terang", "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+  gelap: ["Gelap", "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+  satelit: ["Satelit", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+};
+const LNB_LAPIS = [
+  ["", "Tanpa lapisan", "layers_clear"],
+  ["storm_potential", "Potensi badai (CAPE)", "thunderstorm"],
+  ["rain_surface", "Hujan", "rainy"],
+  ["visibility_surface", "Jarak pandang", "visibility"],
+  ["ceiling_surface", "Plafon awan", "cloud"],
+  ["gust_surface", "Hembusan angin", "air"],
+  ["cloud_surface", "Tutupan awan", "filter_drama"],
+];
 
-  const hitung = { VFR: 0, MVFR: 0, IFR: 0, LIFR: 0 };
-  const baris = lnbDaftar.map((b) => {
-    const l = b.r.langkah[lnbIndeks(b.r, lnbGeser)];
-    const kat = l.terbang, lt = lnbLandasTerbaik(l, b.landas), cw = lnbCuacaKode(l), td = lnbEmbun(l.t, l.h);
-    if (kat) hitung[kat.kode]++;
-    if (lnbPenanda[b.icao]) lnbPenanda[b.icao].setStyle({ fillColor: kat ? LNB_WARNA[kat.kode] : "#94a3b8" });
-    const angin = l.w == null ? "—" : l.w < 1 ? "Tenang" : `${String((Math.round((l.d ?? 0) / 10) * 10) % 360 || 360).padStart(3, "0")}° ${angka(l.w, 0)}${l.g != null && l.g >= l.w + 10 ? "G" + angka(l.g, 0) : ""} kt`;
-    const sil = lt ? Math.abs(lt.terbaik.silangG) : null;
-    return `<tr data-icao="${b.icao}" class="${b.icao === lnbPilihan ? "pb-pilih-baris" : ""}" tabindex="0">
-      <td><b class="pb-icao-kecil">${b.icao}</b><span class="pb-kota">${lnAman(b.kota)}</span></td>
-      <td>${kat ? `<span class="lnt-chip ${kat.kelas}">${kat.kode}</span>` : "—"}</td>
-      <td class="pb-mono">${angin}</td>
-      <td class="pb-mono ${sil >= 15 ? "pb-jelek" : sil >= 10 ? "pb-sedang" : ""}">${lt ? `${lt.terbaik.nama} · ${angka(sil, 0)} kt` : "—"}</td>
-      <td class="pb-mono">${l.v == null ? "—" : l.v >= 10 ? "10+ km" : angka(l.v, 1) + " km"}</td>
-      <td class="pb-mono">${l.ceil == null || l.ceil >= 30000 ? "—" : angka(Math.round(l.ceil / 100) * 100, 0) + " ft"}</td>
-      <td class="pb-mono pb-sembunyi-hp">${l.t == null ? "—" : Math.round(l.t) + "/" + (td == null ? "—" : Math.round(td))}</td>
-      <td class="pb-mono pb-sembunyi-hp">${l.p == null ? "—" : Math.round(l.p)}</td>
-      <td class="pb-mono ${cw.ts ? "pb-jelek" : ""}">${cw.kode || "—"}</td>
-    </tr>`;
-  }).join("");
-  $b("pb-papan").innerHTML = `<table class="pb-tabel">
-    <thead><tr><th>Bandara</th><th>Kat.</th><th>Angin</th><th>Silang</th><th>Vis</th><th>Plafon</th><th class="pb-sembunyi-hp">T/Td</th><th class="pb-sembunyi-hp">QNH</th><th>Cuaca</th></tr></thead>
-    <tbody>${baris}</tbody></table>`;
-  $b("pb-papan").querySelectorAll("tr[data-icao]").forEach((tr) => {
-    const pilih = () => { lnbPilih(tr.dataset.icao); $b("pb-briefing").scrollIntoView({ behavior: "smooth", block: "start" }); };
-    tr.onclick = pilih;
-    tr.onkeydown = (e) => { if (e.key === "Enter") pilih(); };
-  });
-  $b("pb-hitung").innerHTML = Object.entries(hitung).map(([k, n]) => `<div class="pb-hitung-${k.toLowerCase()}"><b>${n}</b><span>${k}</span></div>`).join("");
-  const buruk = lnbDaftar.filter((b) => { const l = b.r.langkah[lnbIndeks(b.r, lnbGeser)]; return l.terbang && LNB_URUT[l.terbang.kode] >= 2; });
-  const ts = lnbDaftar.filter((b) => lnbCuacaKode(b.r.langkah[lnbIndeks(b.r, lnbGeser)]).ts);
-  $b("pb-kalimat").innerHTML = `${hitung.VFR} dari ${lnbDaftar.length} bandara utama diperkirakan <b>VFR</b> ${lnbGeser ? lnbGeser + " jam lagi" : "saat ini"}.`
-    + (buruk.length ? ` Kondisi instrumen (IFR/LIFR) di ${buruk.map((b) => b.icao).join(", ")}.` : " Tidak ada bandara dengan kondisi IFR atau LIFR.")
-    + (ts.length ? ` Potensi badai petir di ${ts.map((b) => b.icao).join(", ")}.` : "");
+/* Langkah papan untuk satu bandara, atau null kalau datanya belum ada. */
+const lnbLangkah = (b) => (b.r ? b.r.langkah[lnbIndeks(b.r, lnbGeser)] : null);
+const lnbAnginKata = (l) => l.w == null ? "—" : l.w < 1 ? "Tenang"
+  : `${String((Math.round((l.d ?? 0) / 10) * 10) % 360 || 360).padStart(3, "0")}° ${angka(l.w, 0)}${l.g != null && l.g >= l.w + 10 ? "G" + angka(l.g, 0) : ""} kt`;
+const lnbVisKata = (l) => l.v == null ? "—" : l.v >= 10 ? "10+ km" : angka(l.v, 1) + " km";
+const lnbPlafonFt = (l) => l.ceil == null || l.ceil >= 30000 ? "—" : angka(Math.round(l.ceil / 100) * 100, 0) + " ft";
+
+function lnbCocok(b) {
+  const l = lnbLangkah(b);
+  if (lnbSaring === "utama" && b.kelas !== "utama") return false;
+  if (lnbSaring === "ts" && !(l && lnbCuacaKode(l).ts)) return false;
+  if (LNB_URUT[lnbSaring] != null && !(l && l.terbang && l.terbang.kode === lnbSaring)) return false;
+  if (!lnbCari) return true;
+  return b.cari.includes(lnbCari);
 }
 
-function lnbPilih(icao) {
+function lnbIkonPenanda(b, l) {
+  const kat = l && l.terbang ? l.terbang.kode.toLowerCase() : "kosong";
+  const ts = l && lnbCuacaKode(l).ts;
+  const besar = b.kelas === "utama";
+  return L.divIcon({
+    className: "",
+    html: `<span class="pbm-tanda pbm-tanda--${kat}${besar ? " pbm-tanda--utama" : ""}${b.icao === lnbPilihan ? " aktif" : ""}">${lnbIkon("flight")}${ts ? '<i class="pbm-petir">⚡</i>' : ""}</span>`,
+    iconSize: besar ? [26, 26] : [18, 18], iconAnchor: besar ? [13, 13] : [9, 9], popupAnchor: [0, -10],
+  });
+}
+
+function lnbIsiPopup(b) {
+  const l = lnbLangkah(b);
+  if (!l) return `<div class="pbm-pop"><b>${b.icao}</b> ${lnAman(b.kota)}<p>Memuat prakiraan…</p></div>`;
+  const kat = l.terbang;
+  return `<div class="pbm-pop">
+    <header><span class="pb-icao">${b.icao}</span>${b.iata ? `<small>${b.iata}</small>` : ""}
+      ${kat ? `<span class="lnt-chip ${kat.kelas}">${kat.kode}</span>` : ""}</header>
+    <b>${lnAman(b.pendek)}</b><small>${lnAman(b.kota)}${b.elev != null ? " · elevasi " + angka(b.elev, 0) + " ft" : ""}</small>
+    <code>${lnbMetar(b.icao, l)}</code>
+    <div class="pbm-pop-kisi">
+      <div><small>Angin</small><b>${lnbAnginKata(l)}</b></div>
+      <div><small>Jarak pandang</small><b>${lnbVisKata(l)}</b></div>
+      <div><small>Plafon</small><b>${lnbPlafonFt(l)}</b></div>
+      <div><small>QNH</small><b>${l.p == null ? "—" : Math.round(l.p) + " hPa"}</b></div>
+    </div>
+    <small class="pbm-pop-waktu">Prakiraan ${lnJam(l.lok)} ${b.r.zona.nama} · turunan model, bukan METAR resmi</small>
+    <button type="button" class="pbm-pop-tombol" data-brief="${b.icao}">${lnbIkon("assignment")} Briefing lengkap</button>
+  </div>`;
+}
+
+function lnbPapan() {
+  const acuan = lnbDaftar.find((b) => b.r);
+  if (!acuan) return;
+  const waktuIso = acuan.r.langkah[lnbIndeks(acuan.r, lnbGeser)].iso;
+  $b("pb-waktu").innerHTML = LNB_GESER.map((j) => `<button type="button" role="tab" data-j="${j}" class="${j === lnbGeser ? "aktif" : ""}">${j === 0 ? "Sekarang" : "+" + j + " j"}</button>`).join("")
+    + `<small>${wib(waktuIso, "tanggal")}, ${wib(waktuIso, "jam")}</small>`;
+  $b("pb-waktu").querySelectorAll("button").forEach((x) => x.onclick = () => { lnbGeser = +x.dataset.j; lnbPapan(); lnbBriefing(); lnbPasangLapis(); });
+
+  const hitung = { VFR: 0, MVFR: 0, IFR: 0, LIFR: 0 };
+  let ts = 0, ada = 0;
+  for (const b of lnbDaftar) {
+    const l = lnbLangkah(b);
+    if (!l) continue;
+    ada++;
+    if (l.terbang) hitung[l.terbang.kode]++;
+    if (lnbCuacaKode(l).ts) ts++;
+  }
+  const utama = lnbDaftar.filter((b) => b.kelas === "utama").length;
+  const chip = (k, label, n, kls = "") => `<button type="button" data-s="${k}" class="${kls}${lnbSaring === k ? " aktif" : ""}">${label}<b>${n}</b></button>`;
+  $b("pbm-saring").innerHTML = chip("semua", "Semua", lnbDaftar.length)
+    + chip("utama", "Utama", utama)
+    + Object.entries(hitung).map(([k, n]) => chip(k, k, n, "pbm-chip--" + k.toLowerCase())).join("");
+  $b("pbm-saring").querySelectorAll("button").forEach((x) => x.onclick = () => { lnbSaring = lnbSaring === x.dataset.s ? "semua" : x.dataset.s; lnbPapan(); });
+  $b("pbm-ts").innerHTML = `${lnbIkon("thunderstorm")} Potensi badai petir <b>${ts}</b>`;
+  $b("pbm-ts").classList.toggle("aktif", lnbSaring === "ts");
+  $b("pbm-ts").classList.toggle("nol", ts === 0);
+
+  // Urutan daftar: utama dulu, atau kategori terburuk dulu, atau abjad ICAO.
+  const nilai = (b) => { const l = lnbLangkah(b); return l && l.terbang ? LNB_URUT[l.terbang.kode] : -1; };
+  const urut = [...lnbDaftar].sort(lnbUrut === "buruk" ? (a, c) => nilai(c) - nilai(a) || a.icao.localeCompare(c.icao)
+    : lnbUrut === "icao" ? (a, c) => a.icao.localeCompare(c.icao)
+    : (a, c) => (a.kelas !== "utama") - (c.kelas !== "utama") || a.icao.localeCompare(c.icao));
+  const tampil = urut.filter(lnbCocok);
+  $b("pbm-jumlah").textContent = `${tampil.length} bandara`;
+  $b("pbm-daftar").innerHTML = tampil.map((b) => {
+    const l = lnbLangkah(b), kat = l && l.terbang, cw = l ? lnbCuacaKode(l) : { kode: "" };
+    return `<li><button type="button" data-icao="${b.icao}" class="${b.icao === lnbPilihan ? "aktif" : ""}">
+      <span class="pbm-garis pbm-garis--${kat ? kat.kode.toLowerCase() : "kosong"}"></span>
+      <span class="pbm-isi">
+        <span class="pbm-baris1"><b>${b.icao}</b>${b.iata ? `<small>${b.iata}</small>` : ""}${b.kelas === "utama" ? '<em>Utama</em>' : ""}
+          ${kat ? `<span class="lnt-chip ${kat.kelas}">${kat.kode}</span>` : l ? "" : '<span class="pbm-muat">memuat…</span>'}</span>
+        <span class="pbm-nama">${lnAman(b.pendek)} · ${lnAman(b.kota)}</span>
+        ${l ? `<span class="pbm-baris3"><span>${lnbIkon("air")}${lnbAnginKata(l)}</span><span>${lnbIkon("visibility")}${lnbVisKata(l)}</span><span>${lnbIkon("cloud")}${lnbPlafonFt(l)}</span>${cw.kode ? `<span class="${cw.ts ? "pb-jelek" : ""}">${cw.kode}</span>` : ""}</span>` : ""}
+      </span></button></li>`;
+  }).join("") || `<li class="pbm-kosong">Tidak ada bandara yang cocok dengan saringan.</li>`;
+  $b("pbm-daftar").querySelectorAll("button[data-icao]").forEach((x) => x.onclick = () => lnbPilih(x.dataset.icao, { terbang: true }));
+
+  // Penanda peta mengikuti saringan yang sama.
+  if (lnbPeta) {
+    for (const b of lnbDaftar) {
+      const m = lnbPenanda[b.icao];
+      if (!m) continue;
+      const tampak = lnbCocok(b);
+      if (tampak && !lnbPeta.hasLayer(m)) m.addTo(lnbPeta);
+      if (!tampak && lnbPeta.hasLayer(m)) m.remove();
+      m.setIcon(lnbIkonPenanda(b, lnbLangkah(b)));
+      if (m.isPopupOpen()) m.setPopupContent(lnbIsiPopup(b));
+    }
+  }
+
+  $b("pb-hitung").innerHTML = Object.entries(hitung).map(([k, n]) => `<div class="pb-hitung-${k.toLowerCase()}"><b>${n}</b><span>${k}</span></div>`).join("");
+  const buruk = lnbDaftar.filter((b) => { const l = lnbLangkah(b); return l && l.terbang && LNB_URUT[l.terbang.kode] >= 2; });
+  const sisa = lnbDaftar.length - ada;
+  $b("pb-kalimat").innerHTML = `${hitung.VFR} dari ${ada} bandara diperkirakan <b>VFR</b> ${lnbGeser ? lnbGeser + " jam lagi" : "saat ini"}.`
+    + (buruk.length ? ` Kondisi instrumen (IFR/LIFR) di ${buruk.length} bandara${buruk.length <= 6 ? ", " + buruk.map((b) => b.icao).join(", ") : ""}.` : " Tidak ada bandara dengan kondisi IFR atau LIFR.")
+    + (ts ? ` Potensi badai petir di ${ts} bandara.` : "")
+    + (sisa ? ` <small>(${sisa} bandara lain masih dimuat)</small>` : "");
+}
+
+function lnbPilih(icao, opsi = {}) {
+  const b = lnbDaftar.find((x) => x.icao === icao);
+  if (!b) return;
+  const lama = lnbPilihan;
   lnbPilihan = icao;
   localStorage.setItem("ln-bandara", icao);
   history.replaceState(null, "", "#" + icao);
   $b("pb-bandara").value = icao;
-  document.querySelectorAll("#pb-papan tr[data-icao]").forEach((tr) => tr.classList.toggle("pb-pilih-baris", tr.dataset.icao === icao));
-  Object.entries(lnbPenanda).forEach(([k, m]) => m.setStyle({ weight: k === icao ? 3 : 1, color: k === icao ? "#0f172a" : "#fff" }));
-  lnbBriefing();
+  document.querySelectorAll("#pbm-daftar button[data-icao]").forEach((x) => x.classList.toggle("aktif", x.dataset.icao === icao));
+  for (const k of [lama, icao]) {
+    const m = lnbPenanda[k], x = lnbDaftar.find((y) => y.icao === k);
+    if (m && x) { m.setIcon(lnbIkonPenanda(x, lnbLangkah(x))); m.setZIndexOffset(k === icao ? 1000 : 0); }
+  }
+  const m = lnbPenanda[icao];
+  if (m && lnbPeta && opsi.terbang) {
+    if (!lnbPeta.hasLayer(m)) m.addTo(lnbPeta);
+    lnbPeta.flyTo([b.lat, b.lon], Math.max(lnbPeta.getZoom(), 7), { duration: 0.6 });
+    lnbPeta.once("moveend", () => m.openPopup());
+  }
+  if (b.r) lnbBriefing();
+  if (opsi.gulir) $b("pb-briefing").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function lnbPasangLapis() {
+  if (!lnbPeta) return;
+  if (lnbGambarLapis) { lnbGambarLapis.remove(); lnbGambarLapis = null; }
+  const lap = lnbLapisAktif && lnbKatalog && lnbKatalog.layers[lnbLapisAktif];
+  $b("pbm-lapis-aktif").innerHTML = lap ? `${lnbIkon(LNB_LAPIS.find((x) => x[0] === lnbLapisAktif)[2])} ${LNB_LAPIS.find((x) => x[0] === lnbLapisAktif)[1]}
+    <a href="peta.html#l=${lnbLapisAktif}">skala warna di Peta</a>` : "";
+  if (!lap || !lap.frames.length) return;
+  const acuan = lnbDaftar.find((b) => b.r);
+  const ms = acuan ? new Date(acuan.r.langkah[lnbIndeks(acuan.r, lnbGeser)].iso).getTime() : Date.now();
+  const f = lap.frames.reduce((a, c) => Math.abs(new Date(c.valid_time) - ms) < Math.abs(new Date(a.valid_time) - ms) ? c : a);
+  const [w, s, e, n] = lnbKatalog.region.bounds;
+  lnbGambarLapis = L.imageOverlay(LN_DATA + f.preview_image, [[s, w], [n, e]], { opacity: 0.62, interactive: false, pane: "pbm-lapis" }).addTo(lnbPeta);
+}
+
+function lnbPasangKendali() {
+  const kotak = $b("pbm-lapis-panel");
+  kotak.innerHTML = `<b>Peta dasar</b>${Object.entries(LNB_ALAS).map(([k, [nama]]) =>
+      `<label><input type="radio" name="pbm-alas" value="${k}" ${k === "terang" ? "checked" : ""}/> ${nama}</label>`).join("")}
+    <b>Lapisan cuaca (model)</b>${LNB_LAPIS.filter(([k]) => !k || (lnbKatalog && lnbKatalog.layers[k])).map(([k, nama, ikon]) =>
+      `<label><input type="radio" name="pbm-lapis" value="${k}" ${k === lnbLapisAktif ? "checked" : ""}/> ${lnbIkon(ikon)} ${nama}</label>`).join("")}`;
+  kotak.querySelectorAll('input[name="pbm-alas"]').forEach((x) => x.onchange = () => {
+    lnbAlas.setUrl(LNB_ALAS[x.value][1]);
+    $b("pb-stasiun").classList.toggle("pbm-gelap", x.value !== "terang");
+  });
+  kotak.querySelectorAll('input[name="pbm-lapis"]').forEach((x) => x.onchange = () => { lnbLapisAktif = x.value; lnbPasangLapis(); });
+  $b("pbm-lapis-tombol").onclick = () => { kotak.hidden = !kotak.hidden; $b("pbm-lapis-tombol").classList.toggle("aktif", !kotak.hidden); };
+  $b("pbm-ts").onclick = () => { lnbSaring = lnbSaring === "ts" ? "semua" : "ts"; lnbPapan(); };
+  $b("pbm-cari").oninput = (e) => { lnbCari = e.target.value.trim().toLowerCase(); lnbPapan(); };
+  $b("pbm-urut").onchange = (e) => { lnbUrut = e.target.value; lnbPapan(); };
+  $b("pbm-legenda-tombol").onclick = () => $b("pb-stasiun").classList.toggle("pbm-legenda-tutup");
+  if (innerWidth <= 900) $b("pb-stasiun").classList.add("pbm-legenda-tutup");
+  lnbPeta?.on("click", () => { kotak.hidden = true; $b("pbm-lapis-tombol").classList.remove("aktif"); });
 }
 
 function lnbPasangPeta() {
   if (typeof L === "undefined") return;
-  lnbPeta = L.map("pb-peta", { zoomControl: false, attributionControl: false, scrollWheelZoom: false }).setView([-2.5, 118], 4);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 10 }).addTo(lnbPeta);
-  L.control.zoom({ position: "bottomright" }).addTo(lnbPeta);
+  lnbPeta = L.map("pb-peta", { zoomControl: false, attributionControl: true, scrollWheelZoom: true, minZoom: 4 }).setView([-2.5, 118], 5);
+  lnbPeta.attributionControl.setPrefix(false).addAttribution("Peta dasar © Esri · Data NOAA GFS");
+  lnbAlas = L.tileLayer(LNB_ALAS.terang[1], { maxZoom: 13 }).addTo(lnbPeta);
+  lnbPeta.createPane("pbm-lapis").style.zIndex = 350;
+  L.control.zoom({ position: "topright" }).addTo(lnbPeta);
+  L.control.scale({ position: "bottomright", imperial: false }).addTo(lnbPeta);
   for (const b of lnbDaftar) {
-    lnbPenanda[b.icao] = L.circleMarker([b.lat, b.lon], { radius: 7, weight: 1, color: "#fff", fillOpacity: 0.95, fillColor: "#94a3b8" })
-      .bindTooltip(`<b>${b.icao}</b> ${lnAman(b.kota)}`, { direction: "top", offset: [0, -6] })
-      .on("click", () => lnbPilih(b.icao)).addTo(lnbPeta);
+    lnbPenanda[b.icao] = L.marker([b.lat, b.lon], { icon: lnbIkonPenanda(b, null), title: `${b.icao} ${b.kota}`, riseOnHover: true })
+      .bindPopup(() => lnbIsiPopup(b), { maxWidth: 300, minWidth: 260, className: "pbm-popup" })
+      .on("click", () => lnbPilih(b.icao))
+      .addTo(lnbPeta);
   }
-  const pas = () => { lnbPeta.invalidateSize(); lnbPeta.fitBounds(lnbDaftar.map((b) => [b.lat, b.lon]), { padding: [24, 24] }); };
+  lnbPeta.on("popupopen", (e) => {
+    e.popup.getElement()?.querySelector("[data-brief]")?.addEventListener("click", (x) => lnbPilih(x.currentTarget.dataset.brief, { gulir: true }));
+  });
+  const pas = () => { lnbPeta.invalidateSize(); lnbPeta.fitBounds([[-11, 95], [6, 141]], { padding: [10, 10] }); };
   pas();
   setTimeout(pas, 400);
   addEventListener("resize", () => lnbPeta.invalidateSize());
@@ -390,6 +536,7 @@ async function lnbRute(e) {
   const asal = lnbDaftar.find((b) => b.icao === $b("pb-dari").value), tuju = lnbDaftar.find((b) => b.icao === $b("pb-ke").value);
   const out = $b("pb-rute-isi");
   if (!asal || !tuju || asal === tuju) { out.innerHTML = `<div class="dt-kosong">Pilih dua bandara yang berbeda.</div>`; return; }
+  if (!asal.r || !tuju.r) { out.innerHTML = `<div class="dt-kosong">Prakiraan bandara ini masih dimuat, coba lagi sebentar.</div>`; return; }
   const etd = new Date($b("pb-etd").value).getTime(), laju = +$b("pb-laju").value;
   const km = lnJarakKm(asal.lat, asal.lon, tuju.lat, tuju.lon), nm = km / 1.852;
   const jamTerbang = nm / laju + 0.25;   // + 15 menit naik dan turun
@@ -466,7 +613,8 @@ async function lnbRute(e) {
 }
 
 function lnbIsiForm() {
-  const opsi = lnbDaftar.map((b) => `<option value="${b.icao}">${b.icao} · ${lnAman(b.kota)}</option>`).join("");
+  const urut = [...lnbDaftar].sort((a, c) => a.kota.localeCompare(c.kota, "id"));
+  const opsi = urut.map((b) => `<option value="${b.icao}">${lnAman(b.kota)} · ${b.icao}${b.iata ? "/" + b.iata : ""}</option>`).join("");
   $b("pb-bandara").innerHTML = opsi;
   $b("pb-dari").innerHTML = opsi;
   $b("pb-ke").innerHTML = opsi;
@@ -477,37 +625,62 @@ function lnbIsiForm() {
   const jam = lnbTitik.times.filter((t) => { const ms = new Date(t).getTime(); return ms >= kini && ms <= Date.now() + 36 * 3600000; });
   $b("pb-etd").innerHTML = jam.map((t) => `<option value="${t}">${wib(t, "tanggal")} ${wib(t, "jam")}</option>`).join("");
   if (jam[1]) $b("pb-etd").value = jam[1];
-  $b("pb-bandara").onchange = (e) => lnbPilih(e.target.value);
+  $b("pb-bandara").onchange = (e) => lnbPilih(e.target.value, { terbang: true });
   $b("pb-form").onsubmit = lnbRute;
   $b("pb-tukar").onclick = () => { const a = $b("pb-dari").value; $b("pb-dari").value = $b("pb-ke").value; $b("pb-ke").value = a; };
 }
 
+/* Bandara yang belum ada di titik.json (sebelum workflow berikutnya jalan)
+   diambil dari kisi_titik.bin satu per satu, lalu papan digambar ulang. */
+async function lnbLengkapi() {
+  const kurang = lnbDaftar.filter((b) => !b.r);
+  if (!kurang.length) return;
+  const sel = await lnbAmbilBanyak(kurang.map((b) => [b.lat, b.lon]), 8);
+  kurang.forEach((b, i) => {
+    const s = sel[i];
+    if (s) b.r = lnRingkasDeret(b.nama, b.lat, b.lon, s.times, (v) => s.seri[v], b.icao);
+  });
+  lnbDaftar = lnbDaftar.filter((b) => b.r);
+  lnbPapan();
+  if (lnbDaftar.some((b) => b.icao === lnbPilihan)) lnbBriefing();
+}
+
 async function lnbMulai() {
+  let bandara;
   try {
-    const [titik, bandara] = await Promise.all([lnAmbilTitik(), fetch("data/bandara.json").then((r) => r.json())]);
-    lnbTitik = titik;
-    const landas = Object.fromEntries(bandara.map((b) => [b.icao, b.landas || []]));
-    lnbDaftar = titik.places.map((p, i) => ({ p, i })).filter(({ p }) => p[3]).map(({ p, i }) => {
-      const [nama, lat, lon, icao] = p;
-      const isi = nama.replace(/^Bandara /, "").split(", ");
-      return { icao, nama, pendek: isi[0], kota: isi[1] || isi[0].replace(/^Internasional /, ""), lat, lon, landas: landas[icao] || [], r: lnRingkasTempat(titik, i) };
+    const hasil = await Promise.all([lnAmbilTitik(), fetch("data/bandara.json").then((r) => r.json()),
+      fetch(LN_DATA + "catalog.json").then((r) => r.json()).catch(() => null)]);
+    lnbTitik = hasil[0]; bandara = hasil[1]; lnbKatalog = hasil[2];
+    const indeks = new Map();
+    lnbTitik.places.forEach((p, i) => { if (p[3]) indeks.set(p[3], i); });
+    lnbDaftar = bandara.map((x) => {
+      const isi = x.nama.replace(/^Bandara /, "").split(", ");
+      const kota = isi[1] || isi[0].replace(/^Internasional /, "");
+      const i = indeks.get(x.icao);
+      return { icao: x.icao, iata: x.iata || "", nama: x.nama, pendek: isi[0], kota, lat: x.lat, lon: x.lon, elev: x.elev,
+        kelas: x.kelas || "kecil", landas: x.landas || [], r: i == null ? null : lnRingkasTempat(lnbTitik, i),
+        cari: [x.icao, x.iata, x.nama, kota].join(" ").toLowerCase() };
     });
-    if (!lnbDaftar.length) throw new Error("titik.json belum memuat bandara");
+    if (!lnbDaftar.some((b) => b.r)) throw new Error("titik.json belum memuat bandara");
   } catch (err) {
     const pesan = `<div class="dt-kosong">Data bandara belum tersedia (${lnAman(err.message)}). Jalankan workflow <b>Perbarui data</b>.</div>`;
-    ["pb-papan", "pb-isi"].forEach((id) => $b(id).innerHTML = pesan);
+    $b("pbm-daftar").innerHTML = `<li>${pesan}</li>`;
+    $b("pb-isi").innerHTML = pesan;
     $b("pb-kalimat").textContent = "Data belum tersedia.";
     return;
   }
   const hash = decodeURIComponent(location.hash.slice(1));
   const rute = hash.match(/^rute=(\w{4})-(\w{4})$/);
-  lnbPilihan = lnbDaftar.some((b) => b.icao === hash) ? hash : localStorage.getItem("ln-bandara") || "WILL";
-  if (!lnbDaftar.some((b) => b.icao === lnbPilihan)) lnbPilihan = lnbDaftar[0].icao;
+  const ada = (k) => lnbDaftar.some((b) => b.icao === k && b.r);
+  lnbPilihan = ada(hash) ? hash : localStorage.getItem("ln-bandara") || "WILL";
+  if (!ada(lnbPilihan)) lnbPilihan = lnbDaftar.find((b) => b.r).icao;
   lnbIsiForm();
   lnbPasangPeta();
+  lnbPasangKendali();
   lnbPapan();
   lnbPilih(lnbPilihan);
   if (rute) { $b("pb-dari").value = rute[1]; $b("pb-ke").value = rute[2]; lnbRute(); $b("pb-rute").scrollIntoView(); }
+  lnbLengkapi();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lnbMulai);
 else lnbMulai();
